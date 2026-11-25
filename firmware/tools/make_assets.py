@@ -177,6 +177,101 @@ def logo():
     return out
 
 
+# ---------- Slots-Symbole, Kartenfarben, Mines ----------
+GOLD = (255, 216, 77)
+RED_C = (255, 77, 109)
+GREEN = (61, 255, 160)
+
+
+def sym_seven(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    f = ImageFont.truetype(str(FONTS / "Outfit-700.ttf"), S(n * 0.78))
+    d.text((c, c + S(n * 0.02)), "7", font=f, fill=255, anchor="mm")
+    return m
+
+
+def sym_gem(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); u = n / 56
+    top, mid, bot = c - S(13 * u), c - S(4 * u), c + S(16 * u)
+    w = max(S(2 * u), SS * 2)
+    d.polygon([(c - S(10 * u), top), (c + S(10 * u), top), (c + S(17 * u), mid), (c, bot), (c - S(17 * u), mid)], outline=255, width=w)
+    d.line([(c - S(17 * u), mid), (c + S(17 * u), mid)], fill=255, width=w)
+    d.line([(c - S(10 * u), top), (c - S(5 * u), mid), (c, bot), (c + S(5 * u), mid), (c + S(10 * u), top)], fill=255, width=w, joint="curve")
+    return m
+
+
+def sym_bell(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); u = n / 44; w = S(2.2 * u)
+    d.arc([c - S(11 * u), c - S(15 * u), c + S(11 * u), c + S(7 * u)], 180, 360, fill=255, width=w)
+    d.line([(c - S(11 * u), c - S(4 * u)), (c - S(13 * u), c + S(9 * u)), (c + S(13 * u), c + S(9 * u)), (c + S(11 * u), c - S(4 * u))], fill=255, width=w, joint="curve")
+    d.ellipse([c - S(3.5 * u), c + S(10 * u), c + S(3.5 * u), c + S(16 * u)], fill=255)
+    d.line([(c, c - S(15 * u)), (c, c - S(18 * u))], fill=255, width=w)
+    return m
+
+
+def sym_star(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); u = n / 44
+    pts = []
+    for i in range(10):
+        r = S(17 * u) if i % 2 == 0 else S(7.5 * u)
+        a = np.pi / 5 * i - np.pi / 2
+        pts.append((c + np.cos(a) * r, c + S(1.5 * u) + np.sin(a) * r))
+    d.polygon(pts, outline=255, width=S(2.2 * u))
+    return m
+
+
+def sym_cherry(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); u = n / 44; w = S(2.2 * u)
+    for cx, cy in [(c - S(8 * u), c + S(8 * u)), (c + S(7 * u), c + S(10 * u))]:
+        d.ellipse([cx - S(6.5 * u), cy - S(6.5 * u), cx + S(6.5 * u), cy + S(6.5 * u)], outline=255, width=w)
+    top = (c + S(4 * u), c - S(15 * u))
+    d.line([(c - S(8 * u), c + S(2 * u)), (c - S(3 * u), c - S(8 * u)), top], fill=255, width=w, joint="curve")
+    d.line([(c + S(7 * u), c + S(4 * u)), (c + S(6 * u), c - S(6 * u)), top], fill=255, width=w, joint="curve")
+    d.ellipse([top[0] - S(1 * u), top[1] - S(4 * u), top[0] + S(11 * u), top[1] + S(3 * u)], outline=255, width=w)
+    return m
+
+
+def sym_clover(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); u = n / 44; w = S(2.2 * u); r = S(6.5 * u)
+    for dx, dy in [(0, -8), (0, 8), (-8, 0), (8, 0)]:
+        x, y = c + S(dx * u * 0.9), c - S(2 * u) + S(dy * u * 0.9)
+        d.ellipse([x - r, y - r, x + r, y + r], outline=255, width=w)
+    d.line([(c, c + S(10 * u)), (c + S(4 * u), c + S(18 * u))], fill=255, width=w)
+    return m
+
+
+def sym_bomb(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); u = n / 24
+    d.ellipse([c - S(8 * u), c - S(5 * u), c + S(8 * u), c + S(11 * u)], fill=255)
+    d.line([(c + S(4 * u), c - S(4 * u)), (c + S(7 * u), c - S(9 * u))], fill=255, width=S(1.6 * u))
+    d.ellipse([c + S(6 * u), c - S(12 * u), c + S(10 * u), c - S(8 * u)], fill=255)
+    return m
+
+
+def suit_shape(kind, n):
+    """Kartenfarben als gefuellte Flaechen: 0 Pik, 1 Herz, 2 Karo, 3 Kreuz."""
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); u = n / 24
+    if kind == 1:  # Herz
+        r = S(5.6 * u)
+        d.ellipse([c - S(11 * u), c - S(9 * u), c - S(11 * u) + 2 * r, c - S(9 * u) + 2 * r], fill=255)
+        d.ellipse([c + S(11 * u) - 2 * r, c - S(9 * u), c + S(11 * u), c - S(9 * u) + 2 * r], fill=255)
+        d.polygon([(c - S(10.6 * u), c - S(2 * u)), (c + S(10.6 * u), c - S(2 * u)), (c, c + S(10 * u))], fill=255)
+    elif kind == 2:  # Karo
+        d.polygon([(c, c - S(11 * u)), (c + S(8 * u), c), (c, c + S(11 * u)), (c - S(8 * u), c)], fill=255)
+    elif kind == 0:  # Pik
+        r = S(5.4 * u)
+        d.polygon([(c, c - S(11 * u)), (c + S(10.4 * u), c + S(1 * u)), (c - S(10.4 * u), c + S(1 * u))], fill=255)
+        d.ellipse([c - S(10.6 * u), c - S(3 * u), c - S(10.6 * u) + 2 * r, c - S(3 * u) + 2 * r], fill=255)
+        d.ellipse([c + S(10.6 * u) - 2 * r, c - S(3 * u), c + S(10.6 * u), c - S(3 * u) + 2 * r], fill=255)
+        d.polygon([(c, c + S(2 * u)), (c + S(4 * u), c + S(11 * u)), (c - S(4 * u), c + S(11 * u))], fill=255)
+    else:  # Kreuz
+        r = S(5 * u)
+        for x, y in [(c, c - S(5.5 * u)), (c - S(5.8 * u), c + S(2 * u)), (c + S(5.8 * u), c + S(2 * u))]:
+            d.ellipse([x - r, y - r, x + r, y + r], fill=255)
+        d.polygon([(c, c), (c + S(4 * u), c + S(11 * u)), (c - S(4 * u), c + S(11 * u))], fill=255)
+    return m
+
+
 # Reihenfolge wie in src/games/roulette_rules.h (WHEEL), im Uhrzeigersinn ab oben
 WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9,
          22, 18, 29, 7, 28, 12, 35, 3, 26]
@@ -388,6 +483,17 @@ def main():
     images.append(write_image("img_logo", logo()))
     images.append(write_rgb565("img_bg", background()))
     images.append(write_image("img_wheel", roulette_wheel(180)))
+    # Slots: Reihenfolge wie Symbol-Nummern in src/games/slots_rules.h
+    slot_syms = [("img_sym_seven", sym_seven, PINK), ("img_sym_gem", sym_gem, CYAN), ("img_sym_bell", sym_bell, GOLD),
+                 ("img_sym_star", sym_star, VIOLET), ("img_sym_clover", sym_clover, GREEN), ("img_sym_cherry", sym_cherry, RED_C)]
+    for name, fn, color in slot_syms:
+        images.append(write_image(name, neon(fn(44), color, glow=0.8)))
+    for k, sname in enumerate(["spade", "heart", "diamond", "club"]):
+        color = PINK if k in (1, 2) else CYAN
+        images.append(write_image(f"img_suit_{sname}_s", neon(suit_shape(k, 14), color, glow=0.0, core_white=0.15)))
+        images.append(write_image(f"img_suit_{sname}_l", neon(suit_shape(k, 30), color, glow=0.12, core_white=0.15)))
+    images.append(write_image("img_gem_s", neon(sym_gem(26), CYAN, glow=0.8)))
+    images.append(write_image("img_bomb_s", neon(sym_bomb(26), RED_C, glow=0.4)))
     if "--no-fonts" not in sys.argv:
         make_fonts()
     decl = ["// Erzeugt von tools/make_assets.py, nicht von Hand aendern.", "#pragma once", '#include "lvgl.h"', ""]

@@ -3,6 +3,11 @@
 
 #include "../app/sound.h"
 #include "../games/roulette.h"
+#include "../games/slots.h"
+#include "../games/blackjack.h"
+#include "../games/crash.h"
+#include "../games/hilo.h"
+#include "../games/mines.h"
 #include "theme.h"
 #include "ui.h"
 
@@ -118,9 +123,14 @@ void showHome(lv_screen_load_anim_t anim) {
 
 // Fertige Spiele starten direkt, die anderen zeigen vorerst eine Vorschau.
 void showGame(int id) {
-  if (id == 0) {
-    roulette::show();
-    return;
+  switch (id) {
+    case 0: roulette::show(); return;
+    case 1: slots::show(); return;
+    case 2: blackjack::show(); return;
+    case 3: mines::show(); return;
+    case 4: crash::show(); return;
+    case 5: hilo::show(); return;
+    default: break;
   }
   const GameInfo& g = GAMES[id];
   lv_obj_t* scr = newScreen();
