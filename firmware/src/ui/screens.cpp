@@ -1,0 +1,147 @@
+// Startbildschirm, Spielauswahl und vorlaeufige Spielseiten.
+#include <Arduino.h>
+
+#include "../app/sound.h"
+#include "theme.h"
+#include "ui.h"
+
+using namespace theme;
+
+namespace ui {
+
+const GameInfo GAMES[GAME_COUNT] = {
+    {"Roulette", &img_roulette, PINK, "Rad drehen, auf Farbe oder Zahl setzen", "kommt in Schritt 3"},
+    {"Slots", &img_slots, CYAN, "Drei Walzen, fünf Gewinnlinien", "kommt in Schritt 4"},
+    {"Blackjack", &img_blackjack, PINK, "Näher an 21 als der Dealer", "kommt in Schritt 4"},
+    {"Mines", &img_mines, CYAN, "Diamanten finden, Minen meiden", "kommt in Schritt 4"},
+    {"Crash", &img_crash, PINK, "Aussteigen, bevor es kracht", "kommt in Schritt 4"},
+    {"Hi-Lo", &img_hilo, CYAN, "Höher oder tiefer?", "kommt in Schritt 4"},
+};
+
+namespace {
+
+// ---------- Startbildschirm ----------
+
+void flickerExec(void* obj, int32_t v) {
+  // wie eine Leuchtroehre, die anspringt
+  static const uint8_t seq[] = {0, 200, 30, 0, 230, 70, 255, 120, 255, 255, 255};
+  lv_obj_set_style_opa((lv_obj_t*)obj, seq[v / 100], 0);
+}
+
+void pulseExec(void* obj, int32_t v) { lv_obj_set_style_opa((lv_obj_t*)obj, v, 0); }
+
+void onSplashTap(lv_event_t*) {
+  sound::play(sound::Whoosh);
+  showHome(LV_SCR_LOAD_ANIM_FADE_IN);
+}
+
+void showSplash() {
+  lv_obj_t* scr = newScreen();
+  lv_obj_t* logo = lv_image_create(scr);
+  lv_image_set_src(logo, &img_logo);
+  lv_obj_align(logo, LV_ALIGN_CENTER, 0, -18);
+  lv_obj_set_style_opa(logo, 0, 0);
+
+  lv_anim_t a;
+  lv_anim_init(&a);
+  lv_anim_set_var(&a, logo);
+  lv_anim_set_exec_cb(&a, flickerExec);
+  lv_anim_set_values(&a, 0, 1000);
+  lv_anim_set_duration(&a, 1100);
+  lv_anim_set_delay(&a, 250);
+  lv_anim_start(&a);
+
+  lv_obj_t* hint = label(scr, "Tippe, um zu starten", &font_text14, MUTED);
+  lv_obj_align(hint, LV_ALIGN_CENTER, 0, 34);
+  lv_obj_set_style_opa(hint, 0, 0);
+  lv_anim_t p;
+  lv_anim_init(&p);
+  lv_anim_set_var(&p, hint);
+  lv_anim_set_exec_cb(&p, pulseExec);
+  lv_anim_set_values(&p, 60, 255);
+  lv_anim_set_duration(&p, 1000);
+  lv_anim_set_delay(&p, 1300);
+  lv_anim_set_playback_duration(&p, 1000);
+  lv_anim_set_repeat_count(&p, LV_ANIM_REPEAT_INFINITE);
+  lv_anim_set_path_cb(&p, lv_anim_path_ease_in_out);
+  lv_anim_start(&p);
+
+  lv_obj_t* ver = label(scr, "v12  ·  LF7  ·  FelixTheDev & derfacn", &font_text12, 0x5A5880);
+  lv_obj_align(ver, LV_ALIGN_BOTTOM_MID, 0, -10);
+
+  lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(scr, onSplashTap, LV_EVENT_CLICKED, nullptr);
+  lv_screen_load(scr);
+  sound::play(sound::Start);
+}
+
+// ---------- Spielauswahl ----------
+
+void onTile(lv_event_t* e) {
+  int id = (int)(intptr_t)lv_event_get_user_data(e);
+  Serial.printf("Spiel %s\n", GAMES[id].name);
+  sound::play(sound::Click);
+  showGame(id);
+}
+
+void onBackHome(lv_event_t*) {
+  sound::play(sound::Click);
+  showHome(LV_SCR_LOAD_ANIM_MOVE_RIGHT);
+}
+
+}  // namespace
+
+void showHome(lv_screen_load_anim_t anim) {
+  lv_obj_t* scr = newScreen();
+  header(scr, nullptr, nullptr);
+
+  lv_obj_t* hint = label(scr, "Spiel wählen", &font_text12, MUTED);
+  lv_obj_set_pos(hint, 12, 42);
+
+  for (int i = 0; i < GAME_COUNT; i++) {
+    const GameInfo& g = GAMES[i];
+    lv_obj_t* tile = neonButton(scr, g.accent, 93, 84);
+    lv_obj_set_pos(tile, 12 + (i % 3) * 101, 60 + (i / 3) * 90);
+
+    lv_obj_t* icon = lv_image_create(tile);
+    lv_image_set_src(icon, g.icon);
+    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 2);
+
+    lv_obj_t* name = label(tile, g.name, &font_text14, TEXT);
+    lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -8);
+
+    lv_obj_add_event_cb(tile, onTile, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+  }
+  lv_screen_load_anim(scr, anim, 240, 0, true);
+}
+
+// Vorlaeufige Seite, bis das Spiel gebaut ist.
+void showGame(int id) {
+  const GameInfo& g = GAMES[id];
+  lv_obj_t* scr = newScreen();
+  header(scr, g.name, onBackHome);
+
+  lv_obj_t* icon = lv_image_create(scr);
+  lv_image_set_src(icon, g.icon);
+  lv_obj_align(icon, LV_ALIGN_CENTER, 0, -22);
+
+  lv_obj_t* teaser = label(scr, g.teaser, &font_text16, TEXT);
+  lv_obj_align(teaser, LV_ALIGN_CENTER, 0, 40);
+  lv_obj_t* soon = label(scr, g.comesIn, &font_text12, g.accent);
+  lv_obj_align(soon, LV_ALIGN_CENTER, 0, 64);
+
+  lv_obj_t* back = neonButton(scr, g.accent, 140, 36, 18);
+  lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -14);
+  lv_obj_t* bl = label(back, "Zur Auswahl", &font_text14, TEXT);
+  lv_obj_center(bl);
+  lv_obj_add_event_cb(back, onBackHome, LV_EVENT_CLICKED, nullptr);
+
+  lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_MOVE_LEFT, 240, 0, true);
+}
+
+void begin() {
+  theme::init();
+  showSplash();
+}
+
+}  // namespace ui

@@ -1,0 +1,154 @@
+#include "hal.h"
+
+#include <Arduino.h>
+#include <Preferences.h>
+#include <Wire.h>
+#include <esp_heap_caps.h>
+
+#include "Display.h"
+#include "Touch.h"
+#include "board.h"
+
+namespace {
+constexpr int W = 320, H = 240, BUF_LINES = 40;
+
+Display lcd;
+Touch touch;
+lv_display_t* disp = nullptr;
+
+uint32_t tickCb() { return millis(); }
+
+// LVGL rechnet in kleinen Streifen; jeder Streifen geht per DMA raus, waehrend LVGL am naechsten rechnet.
+void flushCb(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
+  uint32_t w = lv_area_get_width(a), h = lv_area_get_height(a);
+  lv_draw_sw_rgb565_swap(px, w * h);  // das Panel will die Bytes andersherum
+  lcd.waitDMA();
+  lcd.pushImageDMA(a->x1, a->y1, w, h, (lgfx::swap565_t*)px);
+  lv_display_flush_ready(d);
+}
+
+// Tippen ueber USB ("t x y"), damit Screenshots aller Bildschirme ohne Finger gehen.
+int16_t fakeX = 0, fakeY = 0;
+uint32_t fakeUntil = 0;
+char cmd[24];
+uint8_t cmdLen = 0;
+
+void touchCb(lv_indev_t*, lv_indev_data_t* data) {
+  int16_t x, y;
+  if (millis() < fakeUntil) {
+    data->point.x = fakeX;
+    data->point.y = fakeY;
+    data->state = LV_INDEV_STATE_PRESSED;
+  } else if (touch.read(x, y)) {
+    data->point.x = x;
+    data->point.y = y;
+    data->state = LV_INDEV_STATE_PRESSED;
+  } else {
+    data->state = LV_INDEV_STATE_RELEASED;
+  }
+}
+
+// Drehung und Touch-Spiegelung: erst "board", sonst vom Hardwaretest, sonst die Werte von Felix' Board.
+void loadCalibration(uint8_t& rot, bool& fx, bool& fy) {
+  rot = 1, fx = true, fy = true;
+  Preferences p;
+  for (const char* ns : {"hwtest", "board"}) {
+    if (!p.begin(ns, true)) continue;
+    rot = p.getUChar("rot", rot);
+    fx = p.getBool("fx", fx);
+    fy = p.getBool("fy", fy);
+    p.end();
+  }
+}
+
+// Befehl "s" ueber USB: Bild des aktuellen Bildschirms als RGB565 schicken (tools/screenshot.py).
+void sendScreenshot() {
+  lv_draw_buf_t* shot = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+  if (!shot) {
+    Serial.println("SHOT FAIL");
+    return;
+  }
+  Serial.printf("SHOT %u %u %u\n", shot->header.w, shot->header.h, shot->header.stride);
+  Serial.write(shot->data, shot->header.stride * shot->header.h);
+  Serial.println();
+  Serial.println("END");
+  lv_draw_buf_destroy(shot);
+}
+
+// Befehl "p": den Bildspeicher des Displays selbst zuruecklesen, also genau das, was zu sehen ist.
+void sendPanel() {
+  static lgfx::rgb565_t rows[W * 8];
+  lcd.waitDMA();
+  lcd.endWrite();
+  Serial.printf("SHOT %u %u %u\n", W, H, W * 2);
+  for (int y = 0; y < H; y += 8) {
+    lcd.readRect(0, y, W, 8, rows);
+    Serial.write((const uint8_t*)rows, sizeof rows);
+  }
+  Serial.println();
+  Serial.println("END");
+  lcd.startWrite();
+}
+}  // namespace
+
+namespace hal {
+
+void begin() {
+  uint8_t rot;
+  bool fx, fy;
+  loadCalibration(rot, fx, fy);
+
+  lcd.init();
+  lcd.setRotation(rot);
+  lcd.fillScreen(0x0000);
+  lcd.setBrightness(210);
+  lcd.startWrite();  // SPI gehoert nur dem Display, die Verbindung bleibt offen
+
+  Wire.begin(pins::I2C_SDA, pins::I2C_SCL, 400000);
+  touch.begin(Wire);
+  touch.setRotation(rot);
+  touch.flipX = fx;
+  touch.flipY = fy;
+
+  lv_init();
+  lv_tick_set_cb(tickCb);
+  disp = lv_display_create(W, H);
+  size_t bytes = W * BUF_LINES * 2;
+  void* b1 = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  void* b2 = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  lv_display_set_buffers(disp, b1, b2, bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_set_flush_cb(disp, flushCb);
+
+  lv_indev_t* indev = lv_indev_create();
+  lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
+  lv_indev_set_read_cb(indev, touchCb);
+
+  Serial.printf("Display bereit, Drehung %u, Touch %s\n", rot, touch.ok() ? "ok" : "fehlt");
+}
+
+void loop() {
+  lv_timer_handler();
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == 's' && cmdLen == 0) {
+      sendScreenshot();
+    } else if (c == 'p' && cmdLen == 0) {
+      sendPanel();
+    } else if (c == '\n' || c == '\r') {
+      cmd[cmdLen] = 0;
+      int x, y;
+      if (cmdLen && sscanf(cmd, "t %d %d", &x, &y) == 2) {
+        fakeX = x, fakeY = y;
+        fakeUntil = millis() + 120;
+      }
+      cmdLen = 0;
+    } else if (cmdLen < sizeof cmd - 1) {
+      cmd[cmdLen++] = c;
+    }
+  }
+  delay(2);
+}
+
+void setBacklight(uint8_t level) { lcd.setBrightness(level); }
+
+}  // namespace hal

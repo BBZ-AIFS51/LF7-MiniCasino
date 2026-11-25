@@ -60,6 +60,27 @@ class Audio {
     }
   }
 
+  // Gleitender Ton von hz0 nach hz1, fuer Wisch- und Verlierer-Geraeusche.
+  void sweep(float hz0, float hz1, uint16_t ms, float level = 0.3f) {
+    if (!ok_) return;
+    const uint32_t total = RATE * ms / 1000;
+    int16_t buf[2 * 256];
+    uint32_t n = 0;
+    while (n < total) {
+      uint32_t chunk = min<uint32_t>(256, total - n);
+      for (uint32_t i = 0; i < chunk; i++, n++) {
+        float t = (float)n / total;
+        float env = t < 0.1f ? t / 0.1f : 1.0f - (t - 0.1f) / 0.9f;
+        phase_ += 2.0f * PI * (hz0 + (hz1 - hz0) * t) / RATE;
+        if (phase_ > 2.0f * PI) phase_ -= 2.0f * PI;
+        int16_t v = (int16_t)(sinf(phase_) * env * env * level * 32767.0f);
+        buf[2 * i] = v;
+        buf[2 * i + 1] = v;
+      }
+      i2s_.write((uint8_t*)buf, chunk * 4);
+    }
+  }
+
   void silence(uint16_t ms) {
     int16_t buf[2 * 256] = {0};
     uint32_t total = RATE * ms / 1000;
