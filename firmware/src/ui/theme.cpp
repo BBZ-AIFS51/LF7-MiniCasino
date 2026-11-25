@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../app/sound.h"
 #include "../app/store.h"
 #include "glow.h"
 
@@ -21,6 +22,13 @@ void onNeonPress(lv_event_t* e) {
   if (!frame) return;
   bool down = lv_event_get_code(e) == LV_EVENT_PRESSED;
   lv_obj_set_style_opa(frame, down ? GLOW_PRESSED : GLOW_IDLE, 0);
+}
+
+void onRefill(lv_event_t* e) {
+  if (store::balance() >= 10) return;
+  store::setBalance(store::START_BALANCE);
+  theme::updateBalance((lv_obj_t*)lv_event_get_user_data(e));
+  sound::play(sound::Start);
 }
 }  // namespace
 
@@ -131,6 +139,9 @@ lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack) {
   lv_obj_t* bal = label(pill, "", &font_text14, TEXT);
   lv_obj_align(bal, LV_ALIGN_RIGHT_MID, -10, 1);
   updateBalance(bal);
+  // Gast pleite: lange auf den Kontostand druecken fuellt wieder auf (bis es Karten und Admin gibt)
+  lv_obj_add_flag(pill, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(pill, onRefill, LV_EVENT_LONG_PRESSED, bal);
   return bal;
 }
 
@@ -159,10 +170,12 @@ void formatCredits(char* out, size_t n, uint32_t value) {
   out[o] = 0;
 }
 
-void updateBalance(lv_obj_t* balanceLabel) {
+void showCredits(lv_obj_t* balanceLabel, uint32_t value) {
   char buf[16];
-  formatCredits(buf, sizeof buf, store::balance());
+  formatCredits(buf, sizeof buf, value);
   lv_label_set_text(balanceLabel, buf);
 }
+
+void updateBalance(lv_obj_t* balanceLabel) { showCredits(balanceLabel, store::balance()); }
 
 }  // namespace theme

@@ -28,6 +28,20 @@ void task(void*) {
         break;
       }
       case sound::Lose: audio.sweep(420, 180, 380, 0.3f); break;
+      case sound::Chip:
+        audio.tone(2600, 12, 0.22f);
+        audio.tone(3400, 18, 0.18f);
+        break;
+      case sound::Error:
+        audio.tone(220, 70, 0.3f);
+        audio.silence(40);
+        audio.tone(220, 90, 0.3f);
+        break;
+      case sound::BigWin: {
+        const float n[] = {523.25f, 659.25f, 783.99f, 1046.5f, 783.99f, 1046.5f, 1318.5f, 1568.0f};
+        for (int i = 0; i < 8; i++) audio.tone(n[i], i == 7 ? 500 : 85, 0.34f);
+        break;
+      }
     }
     audio.silence(20);
   }

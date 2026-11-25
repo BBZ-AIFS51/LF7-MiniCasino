@@ -29,9 +29,11 @@ WHITE = (237, 235, 255)
 
 # Schriften: Name, Datei, Pixelgroesse
 FONT_SET = [
+    ("font_text10", "Outfit-500.ttf", 10),
     ("font_text12", "Outfit-500.ttf", 12),
     ("font_text14", "Outfit-500.ttf", 14),
     ("font_text16", "Outfit-500.ttf", 16),
+    ("font_bold16", "Outfit-700.ttf", 16),
     ("font_bold20", "Outfit-700.ttf", 20),
     ("font_bold28", "Outfit-700.ttf", 28),
     ("font_bold40", "Outfit-700.ttf", 40),
@@ -175,6 +177,103 @@ def logo():
     return out
 
 
+# Reihenfolge wie in src/games/roulette_rules.h (WHEEL), im Uhrzeigersinn ab oben
+WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9,
+         22, 18, 29, 7, 28, 12, 35, 3, 26]
+RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
+
+
+def roulette_wheel(d=180):
+    """Rad von oben: Rand, Zahlenring, Faecher, Kegel, Mitte. Fach i liegt bei i * 360/37 Grad ab oben."""
+    n = d * SS
+    c = n / 2
+    R = n / 2
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(img)
+    step = 360 / 37
+
+    def ring_box(f):
+        return [c - R * f, c - R * f, c + R * f, c + R * f]
+
+    num_col = {"r": (214, 36, 92), "b": (24, 24, 44), "g": (10, 170, 112)}
+    pocket_col = {"r": (110, 18, 52), "b": (13, 13, 28), "g": (6, 94, 64)}
+
+    def kind(num):
+        return "g" if num == 0 else ("r" if num in RED else "b")
+
+    dr.ellipse(ring_box(1.0), fill=(30, 26, 60, 255))           # Rand
+    for i, num in enumerate(WHEEL):                               # Zahlenring
+        a = i * step - 90
+        dr.pieslice(ring_box(0.93), a - step / 2, a + step / 2, fill=num_col[kind(num)] + (255,))
+    for i, num in enumerate(WHEEL):                               # Faecher fuer die Kugel
+        a = i * step - 90
+        dr.pieslice(ring_box(0.77), a - step / 2, a + step / 2, fill=pocket_col[kind(num)] + (255,))
+    for i in range(37):                                           # Trennstege
+        a = np.radians(i * step - step / 2)
+        x0, y0 = c + np.sin(a) * R * 0.62, c - np.cos(a) * R * 0.62
+        x1, y1 = c + np.sin(a) * R * 0.93, c - np.cos(a) * R * 0.93
+        dr.line([(x0, y0), (x1, y1)], fill=(200, 196, 240, 150), width=S(0.8))
+    dr.ellipse(ring_box(0.77), outline=(200, 196, 240, 110), width=S(0.8))
+
+    # Kegel mit weichem Verlauf und vier Speichen
+    cone = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    dist = np.sqrt((xx - c) ** 2 + (yy - c) ** 2) / R
+    t = np.clip((dist - 0.2) / 0.42, 0, 1)
+    col = np.stack([16 + 18 * t, 14 + 12 * t, 36 + 30 * t, np.where(dist <= 0.62, 255, 0)], -1).astype(np.uint8)
+    cone = Image.fromarray(col, "RGBA")
+    img.alpha_composite(cone)
+    dr = ImageDraw.Draw(img)
+    spokes = Image.new("L", (n, n), 0)
+    sd = ImageDraw.Draw(spokes)
+    for k in range(4):
+        a = np.radians(45 + k * 90)
+        sd.line([(c + np.sin(a) * R * 0.2, c - np.cos(a) * R * 0.2), (c + np.sin(a) * R * 0.58, c - np.cos(a) * R * 0.58)],
+                fill=255, width=S(1.6))
+    img.alpha_composite(neon_big(spokes, CYAN, 0.7))
+    # Mitte
+    hub = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(hub).ellipse(ring_box(0.2), outline=255, width=S(1.6))
+    img.alpha_composite(neon_big(hub, PINK, 0.8))
+    dr = ImageDraw.Draw(img)
+    dr.ellipse(ring_box(0.07), fill=(255, 216, 77, 255))
+    # Neonlinie am Rand
+    rim = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(rim).ellipse(ring_box(0.965), outline=255, width=S(1.4))
+    img.alpha_composite(neon_big(rim, PINK, 0.9))
+
+    # Zahlen, nach aussen gedreht
+    f = ImageFont.truetype(str(FONTS / "Outfit-700.ttf"), S(9.5))
+    for i, num in enumerate(WHEEL):
+        txt = Image.new("RGBA", (S(18), S(14)), (0, 0, 0, 0))
+        ImageDraw.Draw(txt).text((S(9), S(7)), str(num), font=f, fill=(245, 243, 255, 255), anchor="mm")
+        rot = txt.rotate(-i * step, resample=Image.BICUBIC, expand=True)
+        a = np.radians(i * step)
+        r = R * 0.85
+        x, y = c + np.sin(a) * r, c - np.cos(a) * r
+        img.alpha_composite(rot, (int(x - rot.width / 2), int(y - rot.height / 2)))
+
+    # ausserhalb des Kreises durchsichtig
+    mask = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(mask).ellipse(ring_box(1.0), fill=255)
+    a = np.minimum(np.asarray(img)[..., 3], np.asarray(mask))
+    arr = np.asarray(img).copy()
+    arr[..., 3] = a
+    return Image.fromarray(arr, "RGBA").resize((d, d), Image.LANCZOS)
+
+
+def neon_big(mask, color, strength):
+    """Wie neon(), aber ohne Verkleinern, fuer Teile, die in ein grosses Bild kommen."""
+    blur = np.asarray(mask.filter(ImageFilter.GaussianBlur(2.5 * SS)), np.float32) / 255
+    core = np.asarray(mask, np.float32) / 255
+    g = np.clip(blur * 1.4 * strength, 0, 1)
+    colf = np.array(color, np.float32)
+    corec = colf + (255 - colf) * 0.35
+    alpha = core + g * (1 - core)
+    rgb = (corec * core[..., None] + colf * (g * (1 - core))[..., None]) / np.maximum(alpha, 1e-6)[..., None]
+    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8), "RGBA")
+
+
 def background(w=320, h=240):
     """Dunkler Hintergrund mit violettem Schimmer oben und einem Hauch Cyan unten rechts."""
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -288,6 +387,7 @@ def main():
     images.append(write_image("img_back", neon(icon_back(28), WHITE, glow=0.35, core_white=0.2)))
     images.append(write_image("img_logo", logo()))
     images.append(write_rgb565("img_bg", background()))
+    images.append(write_image("img_wheel", roulette_wheel(180)))
     if "--no-fonts" not in sys.argv:
         make_fonts()
     decl = ["// Erzeugt von tools/make_assets.py, nicht von Hand aendern.", "#pragma once", '#include "lvgl.h"', ""]

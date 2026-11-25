@@ -27,5 +27,6 @@ lv_obj_t* neonButton(lv_obj_t* parent, uint32_t accent, int w, int h, int radius
 lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, uint32_t color);
 
 void formatCredits(char* out, size_t n, uint32_t value);  // 12500 -> "12.500"
-void updateBalance(lv_obj_t* balanceLabel);
+void updateBalance(lv_obj_t* balanceLabel);                // zeigt den gespeicherten Kontostand
+void showCredits(lv_obj_t* balanceLabel, uint32_t value);  // zeigt einen beliebigen Betrag
 }  // namespace theme

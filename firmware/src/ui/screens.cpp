@@ -2,6 +2,7 @@
 #include <Arduino.h>
 
 #include "../app/sound.h"
+#include "../games/roulette.h"
 #include "theme.h"
 #include "ui.h"
 
@@ -115,8 +116,12 @@ void showHome(lv_screen_load_anim_t anim) {
   lv_screen_load_anim(scr, anim, 240, 0, true);
 }
 
-// Vorlaeufige Seite, bis das Spiel gebaut ist.
+// Fertige Spiele starten direkt, die anderen zeigen vorerst eine Vorschau.
 void showGame(int id) {
+  if (id == 0) {
+    roulette::show();
+    return;
+  }
   const GameInfo& g = GAMES[id];
   lv_obj_t* scr = newScreen();
   header(scr, g.name, onBackHome);
