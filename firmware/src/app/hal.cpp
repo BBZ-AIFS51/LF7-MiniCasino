@@ -52,7 +52,12 @@ void touchCb(lv_indev_t*, lv_indev_data_t* data) {
 void loadCalibration(uint8_t& rot, bool& fx, bool& fy) {
   rot = 1, fx = true, fy = true;
   Preferences p;
+  // "board" anlegen, falls es fehlt (sonst meldet NVS beim Lesen einen Fehler)
+  p.begin("board", false);
+  bool haveBoard = p.isKey("rot");
+  p.end();
   for (const char* ns : {"hwtest", "board"}) {
+    if (!strcmp(ns, "board") && !haveBoard) continue;
     if (!p.begin(ns, true)) continue;
     rot = p.getUChar("rot", rot);
     fx = p.getBool("fx", fx);

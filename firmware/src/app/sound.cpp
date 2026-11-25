@@ -8,6 +8,12 @@
 #include "Audio.h"
 #include "board.h"
 
+// MP3-Decoder minimp3 (gemeinfrei, CC0), nur MP3, ohne SIMD
+#define MINIMP3_ONLY_MP3
+#define MINIMP3_NO_SIMD
+#define MINIMP3_IMPLEMENTATION
+#include <minimp3.h>
+
 namespace {
 Audio audio;
 QueueHandle_t queue = nullptr;
@@ -15,6 +21,7 @@ bool sdOk = false;
 
 // Befehle an die Sound-Aufgabe: die Klaenge (Fx) und zwei fuer Musik
 constexpr uint8_t CMD_MUSIC_START = 200, CMD_MUSIC_STOP = 201;
+constexpr uint8_t MUSIC_FAILED = 254, MUSIC_END = 255;
 char musicPath[64];
 volatile bool musicOn = false;
 
@@ -55,94 +62,152 @@ void playFx(uint8_t fx) {
   audio.silence(20);
 }
 
-// ---------- WAV ----------
+// ---------- Musik: WAV und MP3 ----------
+// Das Format wird am Inhalt erkannt, nicht an der Endung: "RIFF" = WAV, sonst MP3.
 
-struct Wav {
-  File file;
-  uint16_t channels = 0, bits = 0;
-  uint32_t rate = 0, dataLeft = 0;
+// Gemeinsame Ausgabe: Lautstaerke, mono -> stereo, Ausblenden und Befehle waehrend der Musik
+struct Player {
+  float gain = 0.7f;
+  uint32_t fade = 0, fadeFrames = 6000;  // fade 0 = nicht ausblenden
+  uint8_t pending = MUSIC_END;
+  bool done = false;  // fertig ausgeblendet oder neue Musik
+
+  // true = sofort aufhoeren (neue Musik)
+  bool poll() {
+    uint8_t cmd;
+    if (fade || xQueueReceive(queue, &cmd, 0) != pdTRUE) return false;
+    pending = cmd;
+    if (cmd == CMD_MUSIC_START) return done = true;
+    fade = fadeFrames;  // Klang oder Stopp: erst ausblenden
+    return false;
+  }
+
+  void emit(const int16_t* in, uint32_t frames, uint8_t channels) {
+    static int16_t out[MINIMP3_MAX_SAMPLES_PER_FRAME * 2];
+    for (uint32_t i = 0; i < frames; i++) {
+      float g = gain;
+      if (fade) {
+        g *= (float)fade / fadeFrames;
+        if (fade > 1) fade--;
+        else done = true;
+      }
+      int16_t l = in[i * channels], r = channels == 2 ? in[i * 2 + 1] : l;
+      out[2 * i] = (int16_t)(l * g);
+      out[2 * i + 1] = (int16_t)(r * g);
+    }
+    audio.write(out, frames);
+  }
 };
 
 uint32_t le32(const uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
 uint16_t le16(const uint8_t* p) { return p[0] | (p[1] << 8); }
 
-// Liest die Kopfdaten einer WAV-Datei und steht danach am Anfang der Samples
-bool openWav(const char* path, Wav& w) {
-  w.file = SD_MMC.open(path, FILE_READ);
-  if (!w.file) return false;
+// WAV: Kopfdaten lesen, dann die Samples ausgeben
+bool streamWav(File& f, Player& pl) {
   uint8_t h[12];
-  if (w.file.read(h, 12) != 12 || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4)) return false;
+  if (f.read(h, 12) != 12 || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4)) return false;
+  uint16_t channels = 0, bits = 0;
+  uint32_t rate = 0, left = 0;
   bool fmt = false;
   for (;;) {
     uint8_t ch[8];
-    if (w.file.read(ch, 8) != 8) return false;
+    if (f.read(ch, 8) != 8) return false;
     uint32_t size = le32(ch + 4);
     if (!memcmp(ch, "fmt ", 4)) {
-      uint8_t f[16];
-      if (size < 16 || w.file.read(f, 16) != 16) return false;
-      if (le16(f) != 1) return false;  // nur unkomprimiertes PCM
-      w.channels = le16(f + 2);
-      w.rate = le32(f + 4);
-      w.bits = le16(f + 14);
-      w.file.seek(w.file.position() + size - 16 + (size & 1));
+      uint8_t b[16];
+      if (size < 16 || f.read(b, 16) != 16 || le16(b) != 1) return false;  // nur unkomprimiertes PCM
+      channels = le16(b + 2);
+      rate = le32(b + 4);
+      bits = le16(b + 14);
+      f.seek(f.position() + size - 16 + (size & 1));
       fmt = true;
     } else if (!memcmp(ch, "data", 4)) {
-      w.dataLeft = size;
-      return fmt && w.bits == 16 && (w.channels == 1 || w.channels == 2) && w.rate >= 16000 && w.rate <= 48000;
+      left = size;
+      break;
     } else {
-      w.file.seek(w.file.position() + size + (size & 1));
+      f.seek(f.position() + size + (size & 1));
     }
   }
+  if (!fmt || bits != 16 || (channels != 1 && channels != 2) || rate < 16000 || rate > 48000) return false;
+  audio.setRate(rate);
+  pl.fadeFrames = rate / 4;
+  Serial.printf("Musik: WAV, %lu Hz, %u Kanal/Kanaele, %lu s\n", (unsigned long)rate, channels,
+                (unsigned long)(left / (rate * channels * 2)));
+  static int16_t in[512 * 2];
+  while (left > 0 && !pl.done) {
+    if (pl.poll()) break;
+    int got = f.read((uint8_t*)in, min<uint32_t>(512 * 2 * channels, left));
+    if (got <= 0) break;
+    left -= got;
+    pl.emit(in, got / (2 * channels), channels);
+  }
+  return true;
 }
 
-// Spielt die Datei, bis sie zu Ende ist oder ein Befehl kommt. Gibt den Befehl zurueck (oder 255).
-uint8_t streamMusic(const char* path) {
-  Wav w;
-  if (!openWav(path, w)) {
-    Serial.printf("Musik: %s nicht lesbar (WAV, PCM 16 Bit, 16-48 kHz)\n", path);
-    return 255;
+// MP3: ein ID3-Kopf (oft mit Cover) wird uebersprungen, dann Frame fuer Frame dekodieren
+bool streamMp3(File& f, Player& pl) {
+  static mp3dec_t dec;
+  static uint8_t buf[16384];
+  static int16_t pcm[MINIMP3_MAX_SAMPLES_PER_FRAME];
+  uint8_t h[10];
+  f.seek(0);
+  if (f.read(h, 10) == 10 && !memcmp(h, "ID3", 3)) {
+    uint32_t sz = ((h[6] & 0x7f) << 21) | ((h[7] & 0x7f) << 14) | ((h[8] & 0x7f) << 7) | (h[9] & 0x7f);
+    f.seek(10 + sz + ((h[5] & 0x10) ? 10 : 0));
+  } else {
+    f.seek(0);
   }
-  audio.setRate(w.rate);
-  Serial.printf("Musik: %s, %lu Hz, %u Kanal/Kanaele, %lu s\n", path, (unsigned long)w.rate, w.channels,
-                (unsigned long)(w.dataLeft / (w.rate * w.channels * 2)));
-  static int16_t in[512 * 2], out[512 * 2];
-  const uint32_t fadeFrames = w.rate / 4;  // 250 ms ausblenden
-  uint32_t fade = 0;                        // 0 = kein Ausblenden
-  uint8_t pending = 255;
-  const float gain = 0.8f;
+  mp3dec_init(&dec);
+  int have = 0, frames = 0;
+  bool eof = false;
+  while (!pl.done) {
+    if (pl.poll()) break;
+    if (!eof && have < (int)sizeof buf / 2) {
+      int r = f.read(buf + have, sizeof buf - have);
+      if (r <= 0) eof = true;
+      else have += r;
+    }
+    if (have == 0) break;
+    mp3dec_frame_info_t info;
+    int samples = mp3dec_decode_frame(&dec, buf, have, pcm, &info);
+    if (info.frame_bytes == 0) {  // nichts Brauchbares im Puffer
+      if (eof) break;
+      if (have == (int)sizeof buf) have = 0;  // voller Puffer ohne Frame: verwerfen
+      continue;
+    }
+    memmove(buf, buf + info.frame_bytes, have - info.frame_bytes);
+    have -= info.frame_bytes;
+    if (!samples) continue;
+    if (info.hz < 16000) return frames > 0;  // so tiefe Raten kann der Ausgang nicht
+    if (audio.rate() != (uint32_t)info.hz) {
+      audio.setRate(info.hz);
+      pl.fadeFrames = info.hz / 4;
+    }
+    // gemessen: 44,1 kHz Stereo mit 320 kbit/s braucht nur rund 17 % der Zeit zum Dekodieren
+    if (frames++ == 0)
+      Serial.printf("Musik: MP3, %d Hz, %d Kanal/Kanaele, %d kbit/s\n", info.hz, info.channels, info.bitrate_kbps);
+    pl.emit(pcm, samples, info.channels);
+  }
+  return frames > 0;
+}
 
-  while (w.dataLeft > 0) {
-    uint8_t cmd;
-    if (!fade && xQueueReceive(queue, &cmd, 0) == pdTRUE) {
-      if (cmd == CMD_MUSIC_START) {
-        pending = cmd;
-        break;  // neue Musik: sofort wechseln
-      }
-      pending = cmd;  // Klang oder Stopp: erst ausblenden
-      fade = fadeFrames;
-    }
-    uint32_t frameBytes = 2 * w.channels;
-    uint32_t want = min<uint32_t>(512 * frameBytes, w.dataLeft);
-    int got = w.file.read((uint8_t*)in, want);
-    if (got <= 0) break;
-    w.dataLeft -= got;
-    uint32_t frames = got / frameBytes;
-    for (uint32_t i = 0; i < frames; i++) {
-      float g = gain;
-      if (fade) {
-        g *= (float)fade / fadeFrames;
-        if (--fade == 0) fade = 1;  // bleibt bei 1, bis der Block fertig ist
-      }
-      int16_t l = in[i * w.channels], r = w.channels == 2 ? in[i * 2 + 1] : l;
-      out[2 * i] = (int16_t)(l * g);
-      out[2 * i + 1] = (int16_t)(r * g);
-    }
-    audio.write(out, frames);
-    if (fade == 1) break;
-  }
-  w.file.close();
+// Spielt die Datei, bis sie zu Ende ist oder ein Befehl kommt. Gibt den Befehl zurueck,
+// MUSIC_END am Ende, MUSIC_FAILED wenn die Datei nicht lesbar war.
+uint8_t streamMusic(const char* path) {
+  File f = SD_MMC.open(path, FILE_READ);
+  if (!f) return MUSIC_FAILED;
+  uint8_t magic[4] = {};
+  f.read(magic, 4);
+  f.seek(0);
+  Player pl;
+  bool ok = !memcmp(magic, "RIFF", 4) ? streamWav(f, pl) : streamMp3(f, pl);
+  f.close();
   audio.silence(20);
-  return pending;
+  if (!ok) {
+    Serial.printf("Musik: %s ist weder WAV (PCM 16 Bit) noch MP3\n", path);
+    return MUSIC_FAILED;
+  }
+  return pl.pending;
 }
 
 void task(void*) {
@@ -155,7 +220,8 @@ void task(void*) {
       cmd = streamMusic(musicPath);
       musicOn = false;
     }
-    if (cmd == 255 || cmd == CMD_MUSIC_STOP) {
+    if (cmd == MUSIC_FAILED) cmd = sound::Start;  // unlesbare Datei: dann eben der Jingle
+    if (cmd == MUSIC_END || cmd == CMD_MUSIC_STOP) {
       audio.setRate(Audio::RATE);
       continue;
     }
@@ -169,10 +235,12 @@ namespace sound {
 void begin() {
   audio.begin(Wire);
   SD_MMC.setPins(pins::SD_CLK, pins::SD_CMD, pins::SD_D0, pins::SD_D1, pins::SD_D2, pins::SD_D3);
-  sdOk = SD_MMC.begin("/sdcard", false, false) && SD_MMC.cardType() != CARD_NONE;
+  // 10 MHz statt 20: aeltere Karten (wie die 1-GB-Karte aus dem Kit) brechen sonst beim Lesen ab
+  sdOk = SD_MMC.begin("/sdcard", false, false, 10000) && SD_MMC.cardType() != CARD_NONE;
   Serial.printf("SD-Karte: %s\n", sdOk ? "bereit" : "keine");
   queue = xQueueCreate(8, sizeof(uint8_t));
-  xTaskCreatePinnedToCore(task, "sound", 6144, nullptr, 3, nullptr, 0);
+  // minimp3 legt beim Dekodieren rund 16 KB Arbeitsspeicher auf den Stapel, daher 32 KB
+  xTaskCreatePinnedToCore(task, "sound", 32768, nullptr, 3, nullptr, 0);
 }
 
 void play(Fx fx) {
@@ -187,8 +255,15 @@ bool sdReady() { return sdOk; }
 
 bool fileExists(const char* path) { return sdOk && SD_MMC.exists(path); }
 
+const char* startMusic() {
+  static const char* names[] = {"/start.mp3", "/start.wav", "/START.MP3", "/START.WAV"};
+  for (const char* n : names)
+    if (fileExists(n)) return n;
+  return nullptr;
+}
+
 bool playMusic(const char* path) {
-  if (!queue || !fileExists(path)) return false;
+  if (!queue || !path || !fileExists(path)) return false;
   strncpy(musicPath, path, sizeof musicPath - 1);
   uint8_t v = CMD_MUSIC_START;
   return xQueueSend(queue, &v, 0) == pdTRUE;

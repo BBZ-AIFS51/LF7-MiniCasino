@@ -9,9 +9,9 @@ void begin();  // nach hal::begin(), braucht den I2C-Bus; bindet auch die SD-Kar
 void play(Fx fx);
 void setVolume(uint8_t percent);
 
-// Musik: WAV-Datei (PCM, 16 Bit, mono oder stereo, 16 bis 48 kHz) auf der SD-Karte.
-// Ein Klang waehrend der Musik blendet die Musik kurz aus und spielt dann den Klang.
-constexpr const char* START_MUSIC = "/start.wav";
+// Musik von der SD-Karte: MP3 oder WAV (PCM 16 Bit), mono oder stereo, 16 bis 48 kHz.
+// Das Format wird am Inhalt erkannt. Ein Klang waehrend der Musik blendet sie aus und spielt dann.
+const char* startMusic();  // "/start.mp3" oder "/start.wav", falls vorhanden, sonst nullptr
 bool sdReady();
 bool fileExists(const char* path);
 bool playMusic(const char* path);

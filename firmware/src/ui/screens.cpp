@@ -79,8 +79,8 @@ void showSplash() {
   lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(scr, onSplashTap, LV_EVENT_CLICKED, nullptr);
   lv_screen_load(scr);
-  // eigene Startmusik von der SD-Karte (start.wav), sonst der eingebaute Jingle
-  if (!sound::playMusic(sound::START_MUSIC)) sound::play(sound::Start);
+  // eigene Startmusik von der SD-Karte (start.mp3 oder start.wav), sonst der eingebaute Jingle
+  if (!sound::playMusic(sound::startMusic())) sound::play(sound::Start);
 }
 
 // ---------- Spielauswahl ----------
