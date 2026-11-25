@@ -11,6 +11,7 @@ LV_IMAGE_DECLARE(img_hilo);
 LV_IMAGE_DECLARE(img_chip);
 LV_IMAGE_DECLARE(img_back);
 LV_IMAGE_DECLARE(img_logo);
+LV_IMAGE_DECLARE(img_edition);
 LV_IMAGE_DECLARE(img_bg);
 LV_IMAGE_DECLARE(img_wheel);
 LV_IMAGE_DECLARE(img_sym_seven);

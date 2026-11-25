@@ -369,6 +369,34 @@ def neon_big(mask, color, strength):
     return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8), "RGBA")
 
 
+EDITION_TEXT = "Sunset Edition"  # Schriftzug unter dem Logo, hier aendern
+
+
+def edition(text=EDITION_TEXT):
+    """Neon-Schreibschrift mit Sonnenuntergang-Verlauf von Pink nach Orange."""
+    f = ImageFont.truetype(str(FONTS / "Pacifico-Regular.ttf"), S(21))
+    pad = S(12)
+    l, t, r, b = f.getbbox(text)
+    w, h = (r - l) + 2 * pad, (b - t) + 2 * pad
+    w += (-w) % SS
+    h += (-h) % SS
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).text((pad - l, pad - t), text, font=f, fill=255)
+    core = np.asarray(m, np.float32) / 255
+    blur = np.asarray(m.filter(ImageFilter.GaussianBlur(3 * SS)), np.float32) / 255
+    wide = np.asarray(m.filter(ImageFilter.GaussianBlur(7 * SS)), np.float32) / 255
+    glow = np.clip(blur * 1.1 + wide * 0.5, 0, 1)
+    x = np.linspace(0, 1, w)[None, :, None]
+    c0, c1 = np.array([255, 79, 163], np.float32), np.array([255, 160, 60], np.float32)
+    col = c0 * (1 - x) + c1 * x
+    core_col = col + (255 - col) * 0.3
+    alpha = core + glow * (1 - core)
+    alpha = np.where(alpha < 0.03, 0, alpha)
+    rgb = (core_col * core[..., None] + col * (glow * (1 - core))[..., None]) / np.maximum(alpha, 1e-6)[..., None]
+    img = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8), "RGBA")
+    return img.resize((w // SS, h // SS), Image.LANCZOS)
+
+
 def background(w=320, h=240):
     """Dunkler Hintergrund mit violettem Schimmer oben und einem Hauch Cyan unten rechts."""
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -481,6 +509,7 @@ def main():
     images.append(write_image("img_chip", neon(icon_chip(28), CYAN, glow=0.6)))
     images.append(write_image("img_back", neon(icon_back(28), WHITE, glow=0.35, core_white=0.2)))
     images.append(write_image("img_logo", logo()))
+    images.append(write_image("img_edition", edition()))
     images.append(write_rgb565("img_bg", background()))
     images.append(write_image("img_wheel", roulette_wheel(180)))
     # Slots: Reihenfolge wie Symbol-Nummern in src/games/slots_rules.h

@@ -1,5 +1,6 @@
 // Startbildschirm, Spielauswahl und vorlaeufige Spielseiten.
 #include <Arduino.h>
+#include <esp_random.h>
 
 #include "../app/sound.h"
 #include "../games/roulette.h"
@@ -36,6 +37,32 @@ void flickerExec(void* obj, int32_t v) {
 
 void pulseExec(void* obj, int32_t v) { lv_obj_set_style_opa((lv_obj_t*)obj, v, 0); }
 
+// Schriftzug unter dem Logo: flackert ab und zu wie eine Leuchtroehre mit Wackelkontakt
+const uint8_t FLICKER_A[] = {255, 30, 220, 0, 0, 190, 50, 255};
+const uint8_t FLICKER_B[] = {255, 140, 255, 110, 255, 255, 255, 255};
+const uint8_t* flickerSeq = FLICKER_A;
+
+void editionExec(void* obj, int32_t v) { lv_obj_set_style_opa((lv_obj_t*)obj, flickerSeq[v], 0); }
+
+void flicker(lv_obj_t* obj, uint32_t delay) {
+  lv_anim_t a;
+  lv_anim_init(&a);
+  lv_anim_set_var(&a, obj);
+  lv_anim_set_exec_cb(&a, editionExec);
+  lv_anim_set_values(&a, 0, 7);
+  lv_anim_set_duration(&a, 380);
+  lv_anim_set_delay(&a, delay);
+  lv_anim_start(&a);
+}
+
+void editionTimer(lv_timer_t* t) {
+  flickerSeq = esp_random() % 3 ? FLICKER_B : FLICKER_A;  // meist kurz zucken, manchmal ganz aus
+  flicker((lv_obj_t*)lv_timer_get_user_data(t), 0);
+  lv_timer_set_period(t, 2200 + esp_random() % 5000);
+}
+
+void editionDeleted(lv_event_t* e) { lv_timer_delete((lv_timer_t*)lv_event_get_user_data(e)); }
+
 void onSplashTap(lv_event_t*) {
   // Laeuft Startmusik, spielt sie in der Spielauswahl weiter; der erste Klang dort blendet sie aus
   if (!sound::musicPlaying()) sound::play(sound::Whoosh);
@@ -46,7 +73,7 @@ void showSplash() {
   lv_obj_t* scr = newScreen();
   lv_obj_t* logo = lv_image_create(scr);
   lv_image_set_src(logo, &img_logo);
-  lv_obj_align(logo, LV_ALIGN_CENTER, 0, -18);
+  lv_obj_align(logo, LV_ALIGN_CENTER, 0, -26);
   lv_obj_set_style_opa(logo, 0, 0);
 
   lv_anim_t a;
@@ -58,8 +85,17 @@ void showSplash() {
   lv_anim_set_delay(&a, 250);
   lv_anim_start(&a);
 
+  lv_obj_t* edition = lv_image_create(scr);
+  lv_image_set_src(edition, &img_edition);
+  lv_obj_align(edition, LV_ALIGN_CENTER, 0, 20);
+  lv_obj_set_style_opa(edition, 0, 0);
+  flickerSeq = FLICKER_A;
+  flicker(edition, 1500);  // springt nach dem Logo an
+  lv_timer_t* ft = lv_timer_create(editionTimer, 4500, edition);
+  lv_obj_add_event_cb(edition, editionDeleted, LV_EVENT_DELETE, ft);
+
   lv_obj_t* hint = label(scr, "Tippe, um zu starten", &font_text14, MUTED);
-  lv_obj_align(hint, LV_ALIGN_CENTER, 0, 34);
+  lv_obj_align(hint, LV_ALIGN_CENTER, 0, 58);
   lv_obj_set_style_opa(hint, 0, 0);
   lv_anim_t p;
   lv_anim_init(&p);
@@ -73,7 +109,7 @@ void showSplash() {
   lv_anim_set_path_cb(&p, lv_anim_path_ease_in_out);
   lv_anim_start(&p);
 
-  lv_obj_t* ver = label(scr, "v12  ·  LF7  ·  FelixTheDev & derfacn", &font_text12, 0x5A5880);
+  lv_obj_t* ver = label(scr, "von Felix Grad & Nikita Lupalo  ·  LF7  ·  v12", &font_text12, 0x5A5880);
   lv_obj_align(ver, LV_ALIGN_BOTTOM_MID, 0, -10);
 
   lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
