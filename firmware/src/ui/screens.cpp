@@ -37,7 +37,8 @@ void flickerExec(void* obj, int32_t v) {
 void pulseExec(void* obj, int32_t v) { lv_obj_set_style_opa((lv_obj_t*)obj, v, 0); }
 
 void onSplashTap(lv_event_t*) {
-  sound::play(sound::Whoosh);
+  // Laeuft Startmusik, spielt sie in der Spielauswahl weiter; der erste Klang dort blendet sie aus
+  if (!sound::musicPlaying()) sound::play(sound::Whoosh);
   showHome(LV_SCR_LOAD_ANIM_FADE_IN);
 }
 
@@ -78,7 +79,8 @@ void showSplash() {
   lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(scr, onSplashTap, LV_EVENT_CLICKED, nullptr);
   lv_screen_load(scr);
-  sound::play(sound::Start);
+  // eigene Startmusik von der SD-Karte (start.wav), sonst der eingebaute Jingle
+  if (!sound::playMusic(sound::START_MUSIC)) sound::play(sound::Start);
 }
 
 // ---------- Spielauswahl ----------

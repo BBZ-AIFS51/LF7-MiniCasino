@@ -9,7 +9,7 @@
 
 class Audio {
  public:
-  static constexpr uint32_t RATE = 24000;  // 24 kHz, MCLK 6,144 MHz
+  static constexpr uint32_t RATE = 24000;  // Standard fuer Klaenge: 24 kHz, MCLK 6,144 MHz
 
   bool begin(TwoWire& wire) {
     wire_ = &wire;
@@ -17,7 +17,7 @@ class Audio {
     digitalWrite(pins::AMP_EN, HIGH);  // Verstaerker erst mal aus, sonst knackt es
 
     i2s_.setPins(pins::I2S_BCLK, pins::I2S_LRCK, pins::I2S_DOUT, pins::I2S_DIN, pins::I2S_MCLK);
-    if (!i2s_.begin(I2S_MODE_STD, RATE, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO)) return false;
+    if (!i2s_.begin(I2S_MODE_STD, rate_, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO)) return false;
 
     uint8_t id1 = 0, id2 = 0;
     readReg(0xFD, id1);
@@ -40,8 +40,8 @@ class Audio {
   // Ein Ton mit weichem Ein- und Ausklang. Blockiert fuer ms Millisekunden.
   void tone(float hz, uint16_t ms, float level = 0.35f) {
     if (!ok_) return;
-    const uint32_t total = RATE * ms / 1000;
-    const uint32_t attack = RATE / 200;  // 5 ms
+    const uint32_t total = rate_ * ms / 1000;
+    const uint32_t attack = rate_ / 200;  // 5 ms
     int16_t buf[2 * 256];
     uint32_t n = 0;
     while (n < total) {
@@ -50,7 +50,7 @@ class Audio {
         float env = n < attack ? (float)n / attack : 1.0f - (float)(n - attack) / (total - attack + 1);
         env *= env;
         float s = sinf(phase_) * 0.8f + sinf(phase_ * 2.0f) * 0.2f;  // etwas Oberton klingt runder
-        phase_ += 2.0f * PI * hz / RATE;
+        phase_ += 2.0f * PI * hz / rate_;
         if (phase_ > 2.0f * PI) phase_ -= 2.0f * PI;
         int16_t v = (int16_t)(s * env * level * 32767.0f);
         buf[2 * i] = v;
@@ -63,7 +63,7 @@ class Audio {
   // Gleitender Ton von hz0 nach hz1, fuer Wisch- und Verlierer-Geraeusche.
   void sweep(float hz0, float hz1, uint16_t ms, float level = 0.3f) {
     if (!ok_) return;
-    const uint32_t total = RATE * ms / 1000;
+    const uint32_t total = rate_ * ms / 1000;
     int16_t buf[2 * 256];
     uint32_t n = 0;
     while (n < total) {
@@ -71,7 +71,7 @@ class Audio {
       for (uint32_t i = 0; i < chunk; i++, n++) {
         float t = (float)n / total;
         float env = t < 0.1f ? t / 0.1f : 1.0f - (t - 0.1f) / 0.9f;
-        phase_ += 2.0f * PI * (hz0 + (hz1 - hz0) * t) / RATE;
+        phase_ += 2.0f * PI * (hz0 + (hz1 - hz0) * t) / rate_;
         if (phase_ > 2.0f * PI) phase_ -= 2.0f * PI;
         int16_t v = (int16_t)(sinf(phase_) * env * env * level * 32767.0f);
         buf[2 * i] = v;
@@ -83,13 +83,28 @@ class Audio {
 
   void silence(uint16_t ms) {
     int16_t buf[2 * 256] = {0};
-    uint32_t total = RATE * ms / 1000;
+    uint32_t total = rate_ * ms / 1000;
     while (total) {
       uint32_t chunk = min<uint32_t>(256, total);
       i2s_.write((uint8_t*)buf, chunk * 4);
       total -= chunk;
     }
   }
+
+  // Abtastrate wechseln (fuer Musikdateien). Der ES8311 bekommt immer MCLK = 256 x Rate,
+  // dann sind seine Teiler fuer 22,05 bis 48 kHz gleich; nur unter 22 kHz braucht er mehr Ueberabtastung.
+  bool setRate(uint32_t rate) {
+    if (rate == rate_) return true;
+    i2s_.end();
+    rate_ = rate;
+    bool ok = i2s_.begin(I2S_MODE_STD, rate_, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+    writeReg(0x04, rate_ < 22050 ? 0x20 : 0x10);
+    return ok;
+  }
+  uint32_t rate() const { return rate_; }
+
+  // Fertige Stereo-Samples (links, rechts, links, ...) ausgeben
+  void write(const int16_t* stereo, size_t frames) { i2s_.write((const uint8_t*)stereo, frames * 4); }
 
   bool ok() const { return ok_; }
   uint16_t chipId() const { return chipId_; }
@@ -165,6 +180,7 @@ class Audio {
 
   TwoWire* wire_ = nullptr;
   I2SClass i2s_;
+  uint32_t rate_ = RATE;
   float phase_ = 0;
   bool ok_ = false;
   uint16_t chipId_ = 0;
