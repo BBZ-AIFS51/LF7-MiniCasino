@@ -30,10 +30,16 @@ class Touch {
     if (!readRegs(0x02, buf, 5)) return false;
     uint8_t count = buf[0] & 0x0F;
     if (count == 0 || count > 2) return false;
-    rawX = ((buf[1] & 0x0F) << 8) | buf[2];  // Rohwerte im Hochformat, 0..239
+    rawX = ((buf[1] & 0x0F) << 8) | buf[2];  // Rohwerte im Hochformat, eigentlich 0..239
     rawY = ((buf[3] & 0x0F) << 8) | buf[4];  // 0..319
-    if (rawX >= 240 || rawY >= 320) return false;
-    mapPoint(rawX, rawY, flipX, flipY, x, y);
+    if (rawX > 400 || rawY > 500) return false;  // Unsinn
+    // Am Rand meldet der Controller gern knapp mehr als erlaubt: festhalten statt verwerfen,
+    // sonst geht ein Tipper in die Ecke einfach verloren.
+    if (rawX < minX) minX = rawX;
+    if (rawX > maxX) maxX = rawX;
+    if (rawY < minY) minY = rawY;
+    if (rawY > maxY) maxY = rawY;
+    mapPoint(constrain(rawX, 0, 239), constrain(rawY, 0, 319), flipX, flipY, x, y);
     return true;
   }
 
@@ -53,6 +59,7 @@ class Touch {
   uint8_t chipId() const { return chipId_; }
   bool flipX = false, flipY = false;  // falls der Touch spiegelverkehrt zum Bild liegt
   int16_t rawX = -1, rawY = -1;
+  int16_t minX = 999, maxX = -1, minY = 999, maxY = -1;  // kleinste und groesste Rohwerte seit dem Start
 
  private:
   bool readRegs(uint8_t reg, uint8_t* out, size_t len) {

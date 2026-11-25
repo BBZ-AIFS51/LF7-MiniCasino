@@ -95,7 +95,7 @@ lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_even
   if (onBack) {
     lv_obj_t* back = lv_button_create(bar);
     lv_obj_remove_style_all(back);
-    lv_obj_set_size(back, 44, 36);
+    lv_obj_set_size(back, 56, 36);  // breit, damit die Ecke links oben sicher trifft
     lv_obj_set_pos(back, 0, 0);
     lv_obj_set_ext_click_area(back, 6);
     lv_obj_t* icon = lv_image_create(back);

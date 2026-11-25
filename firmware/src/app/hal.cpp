@@ -34,6 +34,12 @@ uint32_t fakeUntil = 0;
 char cmd[24];
 uint8_t cmdLen = 0;
 
+// Die letzten Tipper (Bildschirmpunkt beim Aufsetzen), fuer den Befehl "m"
+struct Tap { int16_t rx, ry, x, y; };
+Tap taps[12];
+uint8_t tapCount = 0;
+bool wasDown = false;
+
 void touchCb(lv_indev_t*, lv_indev_data_t* data) {
   int16_t x, y;
   if (millis() < fakeUntil) {
@@ -44,8 +50,11 @@ void touchCb(lv_indev_t*, lv_indev_data_t* data) {
     data->point.x = x;
     data->point.y = y;
     data->state = LV_INDEV_STATE_PRESSED;
+    if (!wasDown) taps[tapCount++ % 12] = {touch.rawX, touch.rawY, x, y};
+    wasDown = true;
   } else {
     data->state = LV_INDEV_STATE_RELEASED;
+    wasDown = false;
   }
 }
 
@@ -147,6 +156,13 @@ void loop() {
       if (cmdLen && sscanf(cmd, "t %d %d", &x, &y) == 2) {
         fakeX = x, fakeY = y;
         fakeUntil = millis() + 120;
+      } else if (cmdLen == 1 && cmd[0] == 'm') {  // Touch-Statistik: Randwerte und die letzten Tipper
+        Serial.printf("Touch roh x %d..%d  y %d..%d\n", touch.minX, touch.maxX, touch.minY, touch.maxY);
+        uint8_t n = tapCount < 12 ? tapCount : 12;
+        for (uint8_t i = 0; i < n; i++) {
+          const Tap& t = taps[(tapCount - n + i) % 12];
+          Serial.printf("  roh %3d,%3d -> %3d,%3d\n", t.rx, t.ry, t.x, t.y);
+        }
       } else if (cmdLen && sscanf(cmd, "k %lu", &k) == 1) {  // Kontostand setzen, zum Testen
         store::setBalance(k);
         Serial.printf("Konto %lu\n", k);
