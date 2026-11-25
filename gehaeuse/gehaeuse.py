@@ -13,15 +13,17 @@ Masse der Bauteile:
   an der unteren langen Kante, Stecker kommen von der Kante her. USB-C hinten an der kurzen Kante, Mitte 26,87 mm von der Kante (Vorderansicht),
   Buchse 8,94 x 3,26, ihre Stirn steht 0,4 mm ueber die Platinenkante.
   NFC-Leser PN532 V3: 42,7 x 40,4 x 1,6, Bauteile auf der Rueckseite unter 3 mm.
-  Lautsprecher 2030: 30 x 20 x 4,5.
+  Lautsprecher aus dem Display-Set: rund 44 x 33 x 12 (aus Felix' Video am Steckbrett-Raster geschaetzt),
+  geschlossenes Gehaeuse mit Klebestreifen hinten.
 
 Aufbau (drei Teile, alles gesteckt):
   Front: Wanne aus PETG mit Fenster, Inlays aus PLA (hinterschnitten verankert), zwei Stiften rechts fuer die
     Platine, Nut links fuer die Platinenkante (so sitzt die USB-C-Buchse vorn in der Wand, die Oeffnung ist nur so
-    gross wie die Buchse), Rippen fuer den NFC-Leser, Schallschlitze unten.
+    gross wie die Buchse), Rippen fuer den NFC-Leser.
   Ruecken: schiebt sich von rechts ein (Feder in Nut, untere Flanke 45 Grad, damit alles ohne Stuetzen druckt),
     rastet am Ende ein und bildet mit seinem Endstueck das rechte untere Ende.
-  Halter: drueckt den NFC-Leser an die Front und nimmt den Lautsprecher auf, liegt hinten am Ruecken an.
+  Halter: drueckt den NFC-Leser an die Front; hinten klebt der Lautsprecher in einem Kasten, die Membran zeigt
+    zum Schallgitter im Ruecken. Der Lautsprecher bestimmt die Tiefe des Gehaeuses.
 """
 from pathlib import Path
 import argparse
@@ -48,16 +50,18 @@ LIP = 0.3            # Auflage innen am Fensterrand, auf ihr liegt das Touchglas
 GAP_Y = 2.5          # Luft ueber und unter der Platine: oben steht die microSD-Karte ueber, unten stecken die 1,25-mm-Stecker seitlich
 CLR = 0.15           # Luft in Nut, Feder und Fuehrungen
 LID_T = 3.4          # Ruecken
-POST = 7.0           # Platz hinter der Platine fuer Bauteile und 1,25-mm-Stecker
 PCB_W, PCB_H, PCB_T, PCB_R = 86.0, 50.0, 1.6, 3.5
 STACK = 4.3          # Touchglas vorne bis Platine vorne
 SKIN_USB = 0.7       # Wand vor der Platinenkante links
 NFC_W, NFC_H, NFC_T = 42.7, 40.4, 1.6
 NFC_PARTS = 2.95     # Bauteile hinten auf dem NFC-Leser
 NFC_GAP_L = 0.9      # Platinenkante bis NFC-Leser
-SPK_W, SPK_H, SPK_T = 30.0, 20.0, 4.5
+SPK_W, SPK_H, SPK_T = 35.0, 46.0, 12.8   # Fach fuer den Lautsprecher (x, y, Tiefe), gut 1 mm Luft rundum
+PLATE_T = 1.6        # Halterplatte
 
-D = LID_T + 0.2 + POST + PCB_T + STACK + LIP + FRONT
+# Die Tiefe gibt die NFC-Seite vor: Front, NFC-Leser, Halterplatte, Lautsprecher, Ruecken
+D = LID_T + 0.2 + SPK_T + PLATE_T + NFC_PARTS + NFC_T + FRONT
+POST = D - (LID_T + 0.2 + PCB_T + STACK + LIP + FRONT)   # Platz hinter der Platine (Bauteile bis 4,7, Kabel)
 W = SKIN_USB + CLR + PCB_W + NFC_GAP_L + NFC_W + 0.35 + WALL_R
 H = 2 * WALL_S + 2 * GAP_Y + PCB_H
 X0, X1 = -W / 2, W / 2
@@ -101,11 +105,10 @@ NFC_X0 = PCB_X1 + NFC_GAP_L
 NFC_CX = NFC_X0 + NFC_W / 2
 Z_NFC_BACK = Z_IN - NFC_T
 Z_HP1 = Z_NFC_BACK - NFC_PARTS   # Halterplatte vorne
-Z_HP0 = Z_HP1 - 1.6              # Halterplatte hinten
+Z_HP0 = Z_HP1 - PLATE_T          # Halterplatte hinten
 Z_LEG = LID_T + 0.2              # Fuesse des Halters, kurz vor dem Ruecken
-SPK_CX, SPK_CY = NFC_CX, -YI + 0.85 + 1.2 + (SPK_H + 0.6) / 2
-Z_SPK_FACE = Z_HP0 - SPK_T       # Membranseite zeigt zum Ruecken, Schall geht nach unten raus
-SLOT_Z0, SLOT_Z1 = Z_LEG + 0.2, Z_SPK_FACE - 0.2
+SPK_CX, SPK_CY = NFC_CX, 0.0     # Lautsprecher laengs (44 mm in y), mittig hinter dem NFC-Leser
+Z_SPK_FACE = Z_HP0 - 12.2        # Membranseite (bei 12,2 mm Dicke), zeigt zum Schallgitter im Ruecken
 
 
 # ---------- Hilfen ----------
@@ -301,14 +304,9 @@ def front_shell():
     shell = shell + (ext(frame ^ corners, Z_IN - 1.2, Z_IN + 0.01) ^ ext(cavity_cs(-0.5), 0, D))
 
     # Tasche in der unteren Wand fuer die seitlichen Stecker, Decke mit 45 Grad (druckt ohne Stuetzen)
-    z0, z1 = LID_T + 0.6, Z_PCB_BACK
+    z0, z1 = max(LID_T + 0.6, Z_PCB_BACK - 6.5), Z_PCB_BACK
     pocket = poly([(-1.0, z0), (0.0, z0), (PLUG_D, z0 + PLUG_D), (PLUG_D, z1), (-1.0, z1)])
     shell = shell - along_x(side_profile(pocket, -1), PLUG_X0, PLUG_X1)
-
-    # Schallschlitze unten unter dem Lautsprecher
-    for k in range(7):
-        x = SPK_CX + (k - 3) * 3.4
-        shell = shell - box(x - 0.7, x + 0.7, -H / 2 - 1, -YI + 0.5, SLOT_Z0, SLOT_Z1)
 
     # Nut fuer die Feder des Rueckens, oben und unten, offen nach rechts
     for s in (-1, 1):
@@ -335,7 +333,14 @@ def lid():
         tongue = tongue + (cyl(0.6, GZ0 + GD + 0.15, GZ1 - CLR, DETENT_X, yb, 32)
                            ^ box(DETENT_X - 1, DETENT_X + 1, -H, H, 0, LID_T))
     end = outer_body() ^ box(SEAM_X + 0.05, X1 + 1, -H, H, -1, LID_T)
-    return ((plate + tongue) ^ ext(outer_cs(0.01), -1, D)) + end
+    lid_m = ((plate + tongue) ^ ext(outer_cs(0.01), -1, D)) + end
+    # Schallgitter ueber der Membran: Schlitze, deren Laenge einer Ellipse folgt
+    grille = CrossSection()
+    for k in range(-3, 4):
+        x = SPK_CX + k * 3.0
+        length = 2 * 13.0 * np.sqrt(max(0.0, 1 - (k * 3.0 / 10.8) ** 2))
+        grille = grille + rrect(1.4, max(length, 3.0), 0.7, x, SPK_CY)
+    return lid_m - ext(grille, -1, LID_T + 1)
 
 
 def holder():
@@ -353,36 +358,22 @@ def holder():
             cx, cy = NFC_CX + sx * (NFC_W / 2 - 1.6), sy * (NFC_H / 2 - 1.6)
             part = part + box(cx - 1.3, cx + 1.3, cy - 1.3, cy + 1.3, Z_HP1 - 0.01, Z_NFC_BACK - 0.05)
 
-    # Lautsprecherkasten: offen zum Ruecken, unten ein Fenster fuer den Schall
-    iw, ih = SPK_W + 0.6, SPK_H + 0.6
-    outer = rrect(iw + 2.4, ih + 2.4, 1.6, SPK_CX, SPK_CY)
-    inner = rrect(iw, ih, 0.6, SPK_CX, SPK_CY)
+    # Lautsprecherkasten: offen zum Ruecken. Der Lautsprecher klebt mit seinem Klebestreifen hinten an der Platte,
+    # die Membran zeigt zum Schallgitter. Kabelschlitze an beiden kurzen Seiten.
+    outer = rrect(SPK_W + 2.4, SPK_H + 2.4, 2.4, SPK_CX, SPK_CY)
+    inner = rrect(SPK_W, SPK_H, 1.2, SPK_CX, SPK_CY)
     kasten = ext(outer - inner, Z_LEG, Z_HP0 + 0.01)
-    kasten = kasten - box(SPK_CX - iw / 2 + 1, SPK_CX + iw / 2 - 1, SPK_CY - ih / 2 - 2, SPK_CY - ih / 2 + 0.1, Z_LEG - 1, Z_SPK_FACE)
-    # Kabelschlitze an den kurzen Seiten, direkt unter der Platte
-    for sx in (-1, 1):
-        kasten = kasten - box(SPK_CX + sx * (iw / 2 + 2) - 1.5, SPK_CX + sx * (iw / 2 + 2) + 1.5,
-                              SPK_CY - 2.5, SPK_CY + 2.5, Z_HP0 - 2.2, Z_HP0 + 0.02)
-    # Quetschrippen, damit der Lautsprecher stramm sitzt
-    for sx in (-1, 1):
-        for dy in (-5, 5):
-            x = SPK_CX + sx * (iw / 2 - 0.15)
-            kasten = kasten + box(x - 0.3, x + 0.3, SPK_CY + dy - 0.4, SPK_CY + dy + 0.4, Z_LEG, Z_HP0 + 0.01)
+    for sy in (-1, 1):
+        y = SPK_CY + sy * (SPK_H / 2 + 0.6)
+        kasten = kasten - box(SPK_CX - 3.0, SPK_CX + 3.0, y - 2, y + 2, Z_LEG - 1, Z_HP0 - 2.0)
     part = part + kasten
 
-    # Fuesse an den Ecken der Platte, kurz vor dem Ruecken
-    for fx in (x0 + 2.2, x1 - 2.2):
-        for fy in (-yi + 2.2, yi - 2.2):
-            part = part + box(fx - 1.6, fx + 1.6, fy - 1.6, fy + 1.6, Z_LEG, Z_HP0 + 0.01)
-    # Rand oben, links und rechts und eine Rippe in der Mitte: tragen die Platte beim Druck (keine freien Ueberhaenge).
-    # Unten bleibt offen (Schall), links Luecken fuer die Kabel.
-    ring = plate2d - plate2d.offset(-1.2, JoinType.Miter)
-    rim2d = (ring ^ rect_xy(x0 - 1, x1 + 1, SPK_CY + (SPK_H + 0.6) / 2, yi + 1)) \
-        + (ring ^ (rect_xy(x0 - 1, x0 + 1.3, -yi, yi) + rect_xy(x1 - 1.3, x1 + 1, -yi, yi)))
+    # Rand rundum bis kurz vor den Ruecken: traegt die Platte beim Druck und haelt den Halter auf Abstand.
+    # Luecken: links fuer die Kabel zum NFC-Leser, unten fuer das Lautsprecherkabel.
+    rim2d = plate2d - plate2d.offset(-1.2, JoinType.Miter)
     for yc in (-yi + 8.5, 0.0):
         rim2d = rim2d - rect_xy(x0 - 1, x0 + 3.0, yc - 3.5, yc + 3.5)
-    rib_y = (SPK_CY + (SPK_H + 0.6) / 2 + 1.2 + yi) / 2
-    rim2d = rim2d + rect_xy(x0 + 3.0, x1 - 1.0, rib_y - 0.6, rib_y + 0.6)
+    rim2d = rim2d - rect_xy(SPK_CX - 4.0, SPK_CX + 4.0, -yi - 1, -yi + 2.0)
     part = part + ext(rim2d, Z_LEG, Z_HP0 + 0.01)
     return part ^ ext(cavity_cs(0.25), 0, D)
 
