@@ -1,6 +1,6 @@
 """Slict eine 3MF-Platte mit Bambu Studio (Kommandozeile) fuer den X2D und gibt Zeit und Filament aus.
 
-    python gehaeuse/slicen.py gehaeuse/druck/probestuecke.3mf [--filament "Bambu PETG Matte"] [--schicht 0.20]
+    python gehaeuse/slicen.py gehaeuse/druck/gehaeuse.3mf [--filament "Bambu PETG Matte;Bambu PLA Basic;Bambu PLA Basic"] [--schicht 0.20]
 
 Nutzt die unveraenderten Systemprofile (veraenderte Kopien fallen in Bambu Studio als "nicht kompatibel" durch).
 """
@@ -19,12 +19,13 @@ PROF = os.path.join(STUDIO, "resources", "profiles", "BBL")
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("datei")
-    ap.add_argument("--filament", default="Bambu PETG Matte")
+    ap.add_argument("--filament", default="Bambu PETG Matte;Bambu PLA Basic;Bambu PLA Basic",
+                    help="Filamente 1, 2, 3 ... mit ; getrennt (1 = Gehaeuse, 2 = weiss, 3 = pink)")
     ap.add_argument("--schicht", default="0.20")
     a = ap.parse_args()
     machine = os.path.join(PROF, "machine", "Bambu Lab X2D 0.4 nozzle.json")
     process = os.path.join(PROF, "process", f"{a.schicht}mm Standard @BBL X2D.json")
-    filament = os.path.join(PROF, "filament", f"{a.filament} @BBL X2D 0.4 nozzle.json")
+    filament = ";".join(os.path.join(PROF, "filament", f"{f.strip()} @BBL X2D 0.4 nozzle.json") for f in a.filament.split(";"))
     out = tempfile.mkdtemp(prefix="minicasino_")
     pr = subprocess.Popen([os.path.join(STUDIO, "bambu-studio.exe"), "--slice", "0", "--load-settings",
                            f"{machine};{process}", "--load-filaments", filament, "--outputdir", out,
