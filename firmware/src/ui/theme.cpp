@@ -80,7 +80,7 @@ lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, uint3
   return l;
 }
 
-lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack) {
+lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_event_cb_t onSettings) {
   lv_obj_t* bar = lv_obj_create(scr);
   lv_obj_add_style(bar, &stHeader, 0);
   lv_obj_set_size(bar, 320, 36);
@@ -139,6 +139,19 @@ lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack) {
   lv_obj_t* bal = label(pill, "", &font_text14, TEXT);
   lv_obj_align(bal, LV_ALIGN_RIGHT_MID, -10, 1);
   updateBalance(bal);
+  if (onSettings) {
+    lv_obj_t* gear = lv_button_create(bar);
+    lv_obj_remove_style_all(gear);
+    lv_obj_set_size(gear, 34, 34);
+    lv_obj_align(gear, LV_ALIGN_RIGHT_MID, -110, 0);
+    lv_obj_set_ext_click_area(gear, 6);
+    lv_obj_t* icon = lv_image_create(gear);
+    lv_image_set_src(icon, &img_gear);
+    lv_obj_center(icon);
+    lv_obj_set_style_opa(gear, LV_OPA_60, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(gear, onSettings, LV_EVENT_CLICKED, nullptr);
+  }
+
   // Gast pleite: lange auf den Kontostand druecken fuellt wieder auf (bis es Karten und Admin gibt)
   lv_obj_add_flag(pill, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(pill, onRefill, LV_EVENT_LONG_PRESSED, bal);

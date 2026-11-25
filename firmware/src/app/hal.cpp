@@ -156,4 +156,18 @@ void loop() {
 
 void setBacklight(uint8_t level) { lcd.setBrightness(level); }
 
+void flipRotation() {
+  uint8_t rot = lcd.getRotation() == 1 ? 3 : 1;
+  lcd.waitDMA();
+  lcd.setRotation(rot);
+  touch.setRotation(rot);
+  Preferences p;
+  p.begin("board", false);
+  p.putUChar("rot", rot);
+  p.putBool("fx", touch.flipX);
+  p.putBool("fy", touch.flipY);
+  p.end();
+  lv_obj_invalidate(lv_screen_active());
+}
+
 }  // namespace hal

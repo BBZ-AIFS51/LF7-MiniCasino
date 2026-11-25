@@ -1,0 +1,17 @@
+{
+ "breite": 134.9,
+ "hoehe": 54.5,
+ "tiefe": 18.3,
+ "volumen_cm3": {
+  "stopfen": 0.18,
+  "front": 17.44,
+  "schrift": 0.07,
+  "touchglas": 3.46,
+  "lcd": 11.42,
+  "platine": 11.26,
+  "nfc": 2.76,
+  "lautsprecher": 2.68,
+  "rahmen": 10.23,
+  "ruecken": 20.19
+ }
+}

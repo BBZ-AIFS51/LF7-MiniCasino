@@ -19,7 +19,8 @@ lv_obj_t* newScreen();
 
 // Kopfzeile. Mit onBack gibt es links einen Zurueck-Knopf, sonst Spielername.
 // Rechts der Kontostand; zurueck kommt dessen Label, damit Spiele ihn aktualisieren koennen.
-lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack);
+// Mit onSettings gibt es neben dem Kontostand ein Zahnrad.
+lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_event_cb_t onSettings = nullptr);
 
 // Flaeche mit Leuchtrand in der Akzentfarbe, leuchtet beim Druecken auf. Kind 0 ist der Rahmen.
 lv_obj_t* neonButton(lv_obj_t* parent, uint32_t accent, int w, int h, int radius = 14);

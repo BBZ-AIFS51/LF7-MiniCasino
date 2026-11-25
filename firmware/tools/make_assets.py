@@ -161,6 +161,19 @@ def icon_back(n):
     return m
 
 
+def icon_gear(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); u = n / 28
+    for k in range(8):  # Zaehne
+        a = np.pi / 4 * k
+        pts = []
+        for da, rr in ((-0.22, 7.2), (-0.16, 9.6), (0.16, 9.6), (0.22, 7.2)):
+            pts.append((c + np.cos(a + da) * S(rr * u), c + np.sin(a + da) * S(rr * u)))
+        d.polygon(pts, fill=255)
+    d.ellipse([c - S(7.6 * u), c - S(7.6 * u), c + S(7.6 * u), c + S(7.6 * u)], fill=255)
+    d.ellipse([c - S(3.2 * u), c - S(3.2 * u), c + S(3.2 * u), c + S(3.2 * u)], fill=0)
+    return m
+
+
 def logo():
     f = ImageFont.truetype(str(FONTS / "Outfit-700.ttf"), S(38))
     pad = S(14)
@@ -508,6 +521,7 @@ def main():
         images.append(write_image(name, neon(fn(56), color)))
     images.append(write_image("img_chip", neon(icon_chip(28), CYAN, glow=0.6)))
     images.append(write_image("img_back", neon(icon_back(28), WHITE, glow=0.35, core_white=0.2)))
+    images.append(write_image("img_gear", neon(icon_gear(28), WHITE, glow=0.3, core_white=0.15)))
     images.append(write_image("img_logo", logo()))
     images.append(write_image("img_edition", edition()))
     images.append(write_rgb565("img_bg", background()))

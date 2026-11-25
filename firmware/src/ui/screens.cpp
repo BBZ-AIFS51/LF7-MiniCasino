@@ -3,6 +3,8 @@
 #include <esp_random.h>
 
 #include "../app/sound.h"
+#include "../app/store.h"
+#include "settings.h"
 #include "../games/roulette.h"
 #include "../games/slots.h"
 #include "../games/blackjack.h"
@@ -64,8 +66,7 @@ void editionTimer(lv_timer_t* t) {
 void editionDeleted(lv_event_t* e) { lv_timer_delete((lv_timer_t*)lv_event_get_user_data(e)); }
 
 void onSplashTap(lv_event_t*) {
-  // Laeuft Startmusik, spielt sie in der Spielauswahl weiter; der erste Klang dort blendet sie aus
-  if (!sound::musicPlaying()) sound::play(sound::Whoosh);
+  sound::play(sound::Whoosh);
   showHome(LV_SCR_LOAD_ANIM_FADE_IN);
 }
 
@@ -115,8 +116,8 @@ void showSplash() {
   lv_obj_add_flag(scr, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(scr, onSplashTap, LV_EVENT_CLICKED, nullptr);
   lv_screen_load(scr);
-  // eigene Startmusik von der SD-Karte (start.mp3 oder start.wav), sonst der eingebaute Jingle
-  if (!sound::playMusic(sound::startMusic())) sound::play(sound::Start);
+  // Laeuft keine Hintergrundmusik (aus oder keine Datei), gibt es den eingebauten Jingle
+  if (!store::settings().music || !sound::musicFile()) sound::play(sound::Start);
 }
 
 // ---------- Spielauswahl ----------
@@ -128,6 +129,11 @@ void onTile(lv_event_t* e) {
   showGame(id);
 }
 
+void onOpenSettings(lv_event_t*) {
+  sound::play(sound::Click);
+  settings::show();
+}
+
 void onBackHome(lv_event_t*) {
   sound::play(sound::Click);
   showHome(LV_SCR_LOAD_ANIM_MOVE_RIGHT);
@@ -137,7 +143,7 @@ void onBackHome(lv_event_t*) {
 
 void showHome(lv_screen_load_anim_t anim) {
   lv_obj_t* scr = newScreen();
-  header(scr, nullptr, nullptr);
+  header(scr, nullptr, nullptr, onOpenSettings);
 
   lv_obj_t* hint = label(scr, "Spiel wählen", &font_text12, MUTED);
   lv_obj_set_pos(hint, 12, 42);
