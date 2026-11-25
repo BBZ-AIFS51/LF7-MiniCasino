@@ -226,6 +226,7 @@ void clearTable() {
 
 void onDeal(lv_event_t*) {
   if (st.stake > store::balance()) {
+    if (games::refillIfBroke()) return;
     sound::play(sound::Error);
     lv_label_set_text(st.status, "Guthaben reicht nicht");
     return;

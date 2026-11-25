@@ -135,6 +135,7 @@ void finishSpin() {
 void onSpin(lv_event_t*) {
   if (st.spinning) return;
   if (st.stake > store::balance()) {
+    if (games::refillIfBroke()) return;
     sound::play(sound::Error);
     lv_label_set_text(st.info, "Guthaben reicht nicht");
     return;
@@ -259,7 +260,7 @@ void show() {
   st.spin = games::textButton(scr, PINK, 66, 70, "Drehen", &font_bold16, onSpin);
   lv_obj_set_pos(st.spin, 248, 128);
 
-  st.stakeBar = games::stakeBar(scr, &st.stake, 124);
+  st.stakeBar = games::stakeBar(scr, &st.stake, 124, nullptr, LINES);  // Einsatz verteilt sich auf 5 Linien
   lv_obj_set_pos(st.stakeBar, 10, 205);
   lv_obj_t* hint = label(scr, "Einsatz", &font_text10, MUTED);
   lv_obj_set_pos(hint, 140, 216);

@@ -8,6 +8,7 @@
 #include "Display.h"
 #include "Touch.h"
 #include "board.h"
+#include "store.h"
 
 namespace {
 constexpr int W = 320, H = 240, BUF_LINES = 40;
@@ -27,7 +28,7 @@ void flushCb(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
   lv_display_flush_ready(d);
 }
 
-// Tippen ueber USB ("t x y"), damit Screenshots aller Bildschirme ohne Finger gehen.
+// Tippen ueber USB ("t x y"), damit Screenshots aller Bildschirme ohne Finger gehen. "k 5" setzt das Konto.
 int16_t fakeX = 0, fakeY = 0;
 uint32_t fakeUntil = 0;
 char cmd[24];
@@ -142,9 +143,13 @@ void loop() {
     } else if (c == '\n' || c == '\r') {
       cmd[cmdLen] = 0;
       int x, y;
+      unsigned long k;
       if (cmdLen && sscanf(cmd, "t %d %d", &x, &y) == 2) {
         fakeX = x, fakeY = y;
         fakeUntil = millis() + 120;
+      } else if (cmdLen && sscanf(cmd, "k %lu", &k) == 1) {  // Kontostand setzen, zum Testen
+        store::setBalance(k);
+        Serial.printf("Konto %lu\n", k);
       }
       cmdLen = 0;
     } else if (cmdLen < sizeof cmd - 1) {

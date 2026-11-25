@@ -23,13 +23,6 @@ void onNeonPress(lv_event_t* e) {
   bool down = lv_event_get_code(e) == LV_EVENT_PRESSED;
   lv_obj_set_style_opa(frame, down ? GLOW_PRESSED : GLOW_IDLE, 0);
 }
-
-void onRefill(lv_event_t* e) {
-  if (store::balance() >= 10) return;
-  store::setBalance(store::START_BALANCE);
-  theme::updateBalance((lv_obj_t*)lv_event_get_user_data(e));
-  sound::play(sound::Start);
-}
 }  // namespace
 
 namespace theme {
@@ -80,7 +73,8 @@ lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, uint3
   return l;
 }
 
-lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_event_cb_t onSettings) {
+lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_event_cb_t onSettings,
+                 lv_event_cb_t onBalance) {
   lv_obj_t* bar = lv_obj_create(scr);
   lv_obj_add_style(bar, &stHeader, 0);
   lv_obj_set_size(bar, 320, 36);
@@ -152,9 +146,11 @@ lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_even
     lv_obj_add_event_cb(gear, onSettings, LV_EVENT_CLICKED, nullptr);
   }
 
-  // Gast pleite: lange auf den Kontostand druecken fuellt wieder auf (bis es Karten und Admin gibt)
-  lv_obj_add_flag(pill, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_add_event_cb(pill, onRefill, LV_EVENT_LONG_PRESSED, bal);
+  if (onBalance) {
+    lv_obj_add_flag(pill, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(pill, 6);
+    lv_obj_add_event_cb(pill, onBalance, LV_EVENT_CLICKED, nullptr);
+  }
   return bal;
 }
 

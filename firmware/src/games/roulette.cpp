@@ -10,6 +10,7 @@
 #include "../ui/glow.h"
 #include "../ui/theme.h"
 #include "../ui/ui.h"
+#include "common.h"
 #include "roulette_rules.h"
 
 using namespace theme;
@@ -17,7 +18,8 @@ using namespace theme;
 namespace roulette {
 namespace {
 
-constexpr uint32_t CHIP_VALUES[4] = {10, 50, 100, 500};
+// Die ersten drei Chips sind fest, den goldenen setzt man selbst (Tippen auf ihn oeffnet das Ziffernfeld)
+constexpr uint32_t CHIP_VALUES[3] = {10, 50, 100};
 constexpr uint32_t CHIP_COLORS[4] = {CYAN, PINK, VIOLET, GOLD};
 constexpr uint32_t RED_CELL = 0xB81E50, BLACK_CELL = 0x1E1E38, GREEN_CELL = 0x0A9468, OUT_CELL = 0x2A2452;
 
@@ -33,6 +35,7 @@ constexpr uint32_t SPIN_MS = 6500;
 struct State {
   uint32_t bets[SLOT_COUNT] = {};
   uint8_t chip = 0;
+  uint32_t goldChip = 500;
   uint8_t history[8] = {};
   uint8_t historyLen = 0;
   float wheelAngle = 0;  // bleibt zwischen den Runden stehen
@@ -43,6 +46,7 @@ struct State {
   lv_obj_t* markers[SLOT_COUNT] = {};
   lv_point_t center[SLOT_COUNT] = {};
   lv_obj_t* chips[4] = {};
+  lv_obj_t* goldLabel = nullptr;
   lv_obj_t* total = nullptr;
   lv_obj_t* spin = nullptr;
 
@@ -61,6 +65,8 @@ struct State {
 void showTable(lv_screen_load_anim_t anim);
 
 // ---------- Hilfen ----------
+
+uint32_t chipValue(uint8_t i) { return i < 3 ? CHIP_VALUES[i] : st.goldChip; }
 
 uint32_t totalBet() {
   uint32_t t = 0;
@@ -129,8 +135,9 @@ void refreshMarker(uint8_t slot) {
 
 void onCell(lv_event_t* e) {
   uint8_t slot = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
-  uint32_t value = CHIP_VALUES[st.chip];
+  uint32_t value = chipValue(st.chip);
   if (totalBet() + value > store::balance()) {
+    if (!totalBet() && games::refillIfBroke()) return;
     sound::play(sound::Error);
     return;
   }
@@ -165,8 +172,24 @@ void refreshChips() {
   }
 }
 
+void goldTyped(uint32_t value, void*) {
+  st.goldChip = value;
+  st.chip = 3;
+  char v[8];
+  shortAmount(v, sizeof v, value);
+  lv_label_set_text(st.goldLabel, v);
+  refreshChips();
+}
+
 void onChip(lv_event_t* e) {
-  st.chip = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+  uint8_t i = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+  if (i == 3) {
+    if (games::refillIfBroke()) return;
+    sound::play(sound::Click);
+    games::askAmount("Gold-Chip", st.goldChip, games::MIN_STAKE, store::balance(), 1, goldTyped);
+    return;
+  }
+  st.chip = i;
   sound::play(sound::Click);
   refreshChips();
 }
@@ -191,6 +214,7 @@ void startSpin();
 void onSpin(lv_event_t*) {
   uint32_t t = totalBet();
   if (!t || t > store::balance()) {
+    if (!t && games::refillIfBroke()) return;
     sound::play(sound::Error);
     return;
   }
@@ -249,9 +273,11 @@ void showTable(lv_screen_load_anim_t anim) {
     lv_obj_add_flag(chip, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(chip, 3);
     glow::attach(chip, 30, 30, 15, CHIP_COLORS[i], true);
-    char v[6];
-    snprintf(v, sizeof v, "%lu", (unsigned long)CHIP_VALUES[i]);
-    lv_obj_center(label(chip, v, &font_text12, BG0));
+    char v[8];
+    shortAmount(v, sizeof v, chipValue(i));
+    lv_obj_t* l = label(chip, v, &font_text12, BG0);
+    lv_obj_center(l);
+    if (i == 3) st.goldLabel = l;
     lv_obj_add_event_cb(chip, onChip, LV_EVENT_CLICKED, (void*)(uintptr_t)i);
     st.chips[i] = chip;
   }

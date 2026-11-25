@@ -127,6 +127,7 @@ void onCash(lv_event_t*) {
 void onStart(lv_event_t*) {
   if (st.playing) return;
   if (st.stake > store::balance()) {
+    if (games::refillIfBroke()) return;
     sound::play(sound::Error);
     lv_label_set_text(st.status, "Guthaben reicht nicht");
     return;

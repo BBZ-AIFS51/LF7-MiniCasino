@@ -16,4 +16,5 @@ extern const GameInfo GAMES[GAME_COUNT];
 void begin();              // Theme laden, Startbildschirm zeigen
 void showHome(lv_screen_load_anim_t anim);
 void showGame(int id);
+void showRefill();         // Konto leer: 1000-mal tippen fuer neue Chips
 }  // namespace ui

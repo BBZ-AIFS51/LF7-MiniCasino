@@ -5,6 +5,7 @@
 #include "../app/sound.h"
 #include "../app/store.h"
 #include "settings.h"
+#include "../games/common.h"
 #include "../games/roulette.h"
 #include "../games/slots.h"
 #include "../games/blackjack.h"
@@ -139,14 +140,40 @@ void onBackHome(lv_event_t*) {
   showHome(LV_SCR_LOAD_ANIM_MOVE_RIGHT);
 }
 
+void onBroke(lv_event_t*) {
+  if (!games::broke()) return;
+  sound::play(sound::Click);
+  showRefill();
+}
+
 }  // namespace
 
 void showHome(lv_screen_load_anim_t anim) {
   lv_obj_t* scr = newScreen();
-  header(scr, nullptr, nullptr, onOpenSettings);
+  header(scr, nullptr, nullptr, onOpenSettings, onBroke);
 
-  lv_obj_t* hint = label(scr, "Spiel wählen", &font_text12, MUTED);
-  lv_obj_set_pos(hint, 12, 42);
+  if (games::broke()) {
+    // Konto leer: Hinweis statt "Spiel wählen", pulsiert und fuehrt zum Nachschub
+    lv_obj_t* row = lv_button_create(scr);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, 320, 20);
+    lv_obj_set_pos(row, 0, 39);
+    lv_obj_t* l = label(row, "Pleite! Hier tippen für neue Chips  →", &font_text12, PINK);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 12, 0);
+    lv_obj_add_event_cb(row, onBroke, LV_EVENT_CLICKED, nullptr);
+    lv_anim_t p;
+    lv_anim_init(&p);
+    lv_anim_set_var(&p, l);
+    lv_anim_set_exec_cb(&p, pulseExec);
+    lv_anim_set_values(&p, 110, 255);
+    lv_anim_set_duration(&p, 700);
+    lv_anim_set_playback_duration(&p, 700);
+    lv_anim_set_repeat_count(&p, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_start(&p);
+  } else {
+    lv_obj_t* hint = label(scr, "Spiel wählen", &font_text12, MUTED);
+    lv_obj_set_pos(hint, 12, 42);
+  }
 
   for (int i = 0; i < GAME_COUNT; i++) {
     const GameInfo& g = GAMES[i];
