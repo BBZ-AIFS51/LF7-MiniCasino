@@ -1,24 +1,41 @@
 {
- "aussen_mm": [
-  133.0,
-  60.2,
-  24.2
- ],
- "teile": [
+ "aussen_mm": {
+  "mit_nfc": [
+   133.0,
+   60.2,
+   24.1
+  ],
+  "ohne_nfc": [
+   127.9,
+   60.2,
+   19.6
+  ]
+ },
+ "nachdruck": [
   {
-   "name": "Front",
-   "x": 128.0,
-   "y": 188.0
+   "name": "Front mit NFC",
+   "x": 68.0,
+   "y": 160.0
   },
   {
-   "name": "Ruecken",
-   "x": 128.0,
-   "y": 126.0
+   "name": "Front ohne NFC",
+   "x": 136.0,
+   "y": 160.0
   },
   {
-   "name": "Halter",
-   "x": 128.0,
-   "y": 66.0
+   "name": "Ruecken ohne NFC",
+   "x": 204.0,
+   "y": 160.0
+  },
+  {
+   "name": "Halter mit NFC",
+   "x": 82.0,
+   "y": 50.0
+  },
+  {
+   "name": "Halter ohne NFC",
+   "x": 150.0,
+   "y": 50.0
   }
  ]
 }
