@@ -15,7 +15,7 @@ using namespace theme;
 namespace mines {
 namespace {
 
-constexpr int GRID_X = 10, GRID_Y = 44, TILE = 34, GAP = 4;
+constexpr int GRID_X = SAFE + 2, GRID_Y = 44, TILE = 32, GAP = 4;  // Raster endet bei y 220
 constexpr uint32_t TILE_BG = 0x1E1C3C, GEM_BG = 0x10343F, MINE_BG = 0x4A1020;
 
 struct State {
@@ -95,9 +95,10 @@ void paintTile(uint8_t i, bool revealAll) {
 void endRound(bool cashed) {
   st.playing = false;
   for (uint8_t i = 0; i < TILES; i++) paintTile(i, true);
+  uint32_t win = cashed ? applyFactor(st.stake, factorPermille(mineCount(), st.found)) : 0;
+  if (cashed) store::setBalance(store::balance() + win);
+  store::roundDone(games::MINES, st.stake, win);
   if (cashed) {
-    uint32_t win = applyFactor(st.stake, factorPermille(mineCount(), st.found));
-    store::setBalance(store::balance() + win);
     char buf[32], num[16];
     games::credits(num, sizeof num, win, true);
     snprintf(buf, sizeof buf, "Ausgezahlt %s", num);
@@ -207,7 +208,7 @@ void show() {
     st.tiles[i] = t;
   }
 
-  constexpr int PX = 206;
+  constexpr int PX = 200, PW = 320 - SAFE - PX;
   lv_obj_t* ml = label(scr, "Minen", &font_text12, MUTED);
   lv_obj_set_pos(ml, PX, 42);
   for (int i = 0; i < 4; i++) {
@@ -231,15 +232,15 @@ void show() {
   st.next = label(scr, "", &font_text10, MUTED);
   lv_obj_set_pos(st.next, PX, 130);
 
-  st.stakeBar = games::stakeBar(scr, &st.stake, 108);
-  lv_obj_set_pos(st.stakeBar, PX, 148);
+  st.stakeBar = games::stakeBar(scr, &st.stake, PW);
+  lv_obj_set_pos(st.stakeBar, PX, 146);
 
-  st.action = games::textButton(scr, PINK, 108, 36, "Start", &font_text14, onAction);
-  lv_obj_set_pos(st.action, PX, 192);
+  st.action = games::textButton(scr, PINK, PW, 34, "Start", &font_text14, onAction);
+  lv_obj_set_pos(st.action, PX, 186);
   st.actionText = lv_obj_get_child(st.action, 1);
 
   st.status = label(scr, "", &font_text10, MUTED);
-  lv_obj_set_pos(st.status, PX, 228);
+  lv_obj_set_pos(st.status, PX, 223);
 
   refresh();
   lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_MOVE_LEFT, 240, 0, true);

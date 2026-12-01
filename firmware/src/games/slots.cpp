@@ -17,8 +17,8 @@ using namespace theme;
 namespace slots {
 namespace {
 
-constexpr int WIN_X = 10, WIN_Y = 46, REEL_W = 72, REEL_GAP = 6, ROW_H = 52;
-constexpr int WIN_W = REELS * REEL_W + (REELS - 1) * REEL_GAP, WIN_H = ROWS * ROW_H;
+constexpr int WIN_X = SAFE + 4, WIN_Y = 46, REEL_W = 68, REEL_GAP = 6, SYM_H = 44;  // Fenster endet bei y 178
+constexpr int WIN_W = REELS * REEL_W + (REELS - 1) * REEL_GAP, WIN_H = ROWS * SYM_H;
 
 const lv_image_dsc_t* const ICONS[SYM_COUNT] = {&img_sym_seven, &img_sym_gem,    &img_sym_bell,
                                                  &img_sym_star,  &img_sym_clover, &img_sym_cherry};
@@ -55,7 +55,7 @@ void drawReel(uint8_t r) {
   for (int k = 0; k < 4; k++) {
     uint8_t sym = STRIPS[r][wrap((int)fl + k)];
     lv_image_set_src(rl.img[k], ICONS[sym]);
-    lv_obj_set_pos(rl.img[k], (REEL_W - 44) / 2, (int)lroundf((k - frac) * ROW_H) + (ROW_H - 44) / 2);
+    lv_obj_set_pos(rl.img[k], (REEL_W - 44) / 2, (int)lroundf((k - frac) * SYM_H) + (SYM_H - 44) / 2);
   }
 }
 
@@ -84,7 +84,7 @@ void addLine(uint8_t line, uint32_t color) {
   static lv_point_precise_t pts[LINES][REELS];
   for (int r = 0; r < REELS; r++) {
     pts[line][r].x = r * (REEL_W + REEL_GAP) + REEL_W / 2;
-    pts[line][r].y = LINE_ROWS[line][r] * ROW_H + ROW_H / 2;
+    pts[line][r].y = LINE_ROWS[line][r] * SYM_H + SYM_H / 2;
   }
   // breite, durchsichtige Linie als Schein, darueber die helle Linie
   for (int pass = 0; pass < 2; pass++) {
@@ -112,9 +112,10 @@ void finishSpin() {
     addLine(l, pay >= PAY3[CHERRY] ? SYM_COLORS[a] : GOLD);
   }
 
+  if (win) store::setBalance(store::balance() + win);
+  store::roundDone(games::SLOTS, st.stake, win);
   char buf[32];
   if (win) {
-    store::setBalance(store::balance() + win);
     games::credits(buf, sizeof buf, win, true);
     lv_label_set_text(st.winValue, buf);
     lv_obj_set_style_text_color(st.winValue, col(win >= st.stake ? GREEN : GOLD), 0);
@@ -249,24 +250,25 @@ void show() {
 
   // rechte Spalte
   lv_obj_t* wl = label(scr, "Gewinn", &font_text12, MUTED);
-  lv_obj_set_pos(wl, 250, 50);
+  constexpr int RX = 242, RW = 320 - SAFE - RX;  // rechte Spalte
+  lv_obj_set_pos(wl, RX + 2, 44);
   st.winValue = label(scr, "–", &font_bold20, MUTED);
-  lv_obj_set_pos(st.winValue, 250, 66);
+  lv_obj_set_pos(st.winValue, RX + 2, 60);
   st.info = label(scr, "5 Linien", &font_text10, MUTED);
-  lv_obj_set_pos(st.info, 250, 94);
+  lv_obj_set_pos(st.info, RX + 2, 86);
   lv_label_set_long_mode(st.info, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(st.info, 66);
+  lv_obj_set_width(st.info, RW);
 
-  st.spin = games::textButton(scr, PINK, 66, 70, "Drehen", &font_bold16, onSpin);
-  lv_obj_set_pos(st.spin, 248, 128);
+  st.spin = games::textButton(scr, PINK, RW, 70, "Drehen", &font_bold16, onSpin);
+  lv_obj_set_pos(st.spin, RX, 110);
 
   st.stakeBar = games::stakeBar(scr, &st.stake, 124, nullptr, LINES);  // Einsatz verteilt sich auf 5 Linien
-  lv_obj_set_pos(st.stakeBar, 10, 205);
+  lv_obj_set_pos(st.stakeBar, SAFE, ROW_Y);
   lv_obj_t* hint = label(scr, "Einsatz", &font_text10, MUTED);
-  lv_obj_set_pos(hint, 140, 216);
+  lv_obj_set_pos(hint, SAFE + 130, ROW_Y + 10);
 
-  lv_obj_t* help = games::textButton(scr, VIOLET, 66, 30, "Gewinne", &font_text12, onPaytable);
-  lv_obj_set_pos(help, 248, 207);
+  lv_obj_t* help = games::textButton(scr, VIOLET, RW, ROW_H, "Gewinne", &font_text12, onPaytable);
+  lv_obj_set_pos(help, RX, ROW_Y);
 
   lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_MOVE_LEFT, 240, 0, true);
 }

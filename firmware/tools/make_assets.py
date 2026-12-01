@@ -145,6 +145,34 @@ def icon_hilo(n):
     return m
 
 
+def icon_plinko(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    for r in range(4):  # Stifte als Dreieck
+        y = c - S(9) + r * S(7.5)
+        for j in range(r + 1):
+            x = c + (j - r / 2) * S(9)
+            d.ellipse([x - S(2.2), y - S(2.2), x + S(2.2), y + S(2.2)], fill=255)
+    d.ellipse([c + S(2.5), c - S(19), c + S(10.5), c - S(11)], fill=255)  # Kugel
+    d.line([(c - S(18), c + S(17)), (c + S(18), c + S(17))], fill=255, width=S(2))
+    for k in range(5):  # Faecher
+        x = c - S(18) + k * S(9)
+        d.line([(x, c + S(12)), (x, c + S(17))], fill=255, width=S(2))
+    return m
+
+
+def icon_dice(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.rounded_rectangle([c - S(16), c - S(16), c + S(16), c + S(16)], radius=S(7), outline=255, width=S(2.5))
+    for dx, dy in [(-8, -8), (8, -8), (0, 0), (-8, 8), (8, 8)]:
+        d.ellipse([c + S(dx - 3), c + S(dy - 3), c + S(dx + 3), c + S(dy + 3)], fill=255)
+    return m
+
+
+def tile_icon(img, size=46):
+    """Icons fuer die 4 x 2 Kacheln der Startseite: in 56 gezeichnet, auf 46 verkleinert."""
+    return img.convert("RGBa").resize((size, size), Image.LANCZOS).convert("RGBA")
+
+
 def icon_chip(n):
     m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); r = S(n / 2 - 7)
     d.ellipse([c - r, c - r, c + r, c + r], outline=255, width=S(2))
@@ -516,9 +544,10 @@ def main():
     (HERE / "preview").mkdir(exist_ok=True)
     images = []
     icons = [("img_roulette", icon_roulette, PINK), ("img_slots", icon_slots, CYAN), ("img_blackjack", icon_blackjack, PINK),
-             ("img_mines", icon_mines, CYAN), ("img_crash", icon_crash, PINK), ("img_hilo", icon_hilo, CYAN)]
+             ("img_mines", icon_mines, CYAN), ("img_crash", icon_crash, PINK), ("img_hilo", icon_hilo, CYAN),
+             ("img_plinko", icon_plinko, PINK), ("img_dice", icon_dice, CYAN)]
     for name, fn, color in icons:
-        images.append(write_image(name, neon(fn(56), color)))
+        images.append(write_image(name, tile_icon(neon(fn(56), color))))
     images.append(write_image("img_chip", neon(icon_chip(28), CYAN, glow=0.6)))
     images.append(write_image("img_back", neon(icon_back(28), WHITE, glow=0.35, core_white=0.2)))
     images.append(write_image("img_gear", neon(icon_gear(28), WHITE, glow=0.3, core_white=0.15)))

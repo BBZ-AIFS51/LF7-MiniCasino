@@ -24,7 +24,7 @@ uint32_t msFor(uint32_t centi) { return (uint32_t)(logf(centi / 100.0f) / GROWTH
 
 namespace {
 
-constexpr int GX = 10, GY = 46, GW = 212, GH = 152, PTS = 48;
+constexpr int GX = SAFE, GY = 44, GW = 206, GH = 140, PTS = 48;
 enum Phase : uint8_t { IDLE, RUNNING, DONE };
 
 struct State {
@@ -132,6 +132,7 @@ void crashed() {
     snprintf(buf, sizeof buf, "Abgestürzt");
     lv_label_set_text(st.sub, buf);
     sound::play(sound::Lose);
+    store::roundDone(games::CRASH, st.stake, 0);
   }
   for (int i = 5; i > 0; i--) st.history[i] = st.history[i - 1];
   st.history[0] = st.crashAt;
@@ -165,6 +166,7 @@ void onAction(lv_event_t*) {
     st.cashedAt = st.now;
     uint32_t win = payout(st.stake, st.now);
     store::setBalance(store::balance() + win);
+    store::roundDone(games::CRASH, st.stake, win);  // die Runde ist fuer den Spieler hier entschieden
     updateBalance(st.balance);
     char buf[40], f[16], num[16];
     factorText(f, sizeof f, st.cashedAt);
@@ -249,16 +251,16 @@ void show() {
   lv_obj_align(st.sub, LV_ALIGN_CENTER, 10, 22);
 
   lv_obj_t* hl = label(scr, "Zuletzt", &font_text12, MUTED);
-  lv_obj_set_pos(hl, 232, 46);
+  lv_obj_set_pos(hl, 232, 44);
   for (int i = 0; i < 6; i++) {
     st.hist[i] = label(scr, "", &font_text14, MUTED);
-    lv_obj_set_pos(st.hist[i], 232, 64 + i * 22);
+    lv_obj_set_pos(st.hist[i], 232, 62 + i * 20);
   }
 
   st.stakeBar = games::stakeBar(scr, &st.stake, 124);
-  lv_obj_set_pos(st.stakeBar, 10, 205);
-  st.action = games::textButton(scr, PINK, 172, 34, "Start", &font_bold16, onAction);
-  lv_obj_set_pos(st.action, 142, 205);
+  lv_obj_set_pos(st.stakeBar, SAFE, ROW_Y);
+  st.action = games::textButton(scr, PINK, 320 - SAFE - 144, ROW_H, "Start", &font_bold16, onAction);
+  lv_obj_set_pos(st.action, 144, ROW_Y);
   st.actionText = lv_obj_get_child(st.action, 1);
 
   setColor(PINK);

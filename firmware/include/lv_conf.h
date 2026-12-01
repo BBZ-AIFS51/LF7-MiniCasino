@@ -24,6 +24,9 @@
 // Screenshot ueber USB
 #define LV_USE_SNAPSHOT 1
 
+// QR-Code zum Verbinden mit dem WLAN des Web-Admins
+#define LV_USE_QRCODE 1
+
 #define LV_FONT_MONTSERRAT_14 1
 #define LV_FONT_DEFAULT &lv_font_montserrat_14
 

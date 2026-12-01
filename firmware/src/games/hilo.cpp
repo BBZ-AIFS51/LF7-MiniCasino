@@ -81,8 +81,9 @@ void showCard(cards::Card c, bool animate) {
 
 void endRound(bool cashed) {
   st.playing = false;
+  if (cashed) store::setBalance(store::balance() + st.pot);
+  store::roundDone(games::HILO, st.stake, cashed ? st.pot : 0);
   if (cashed) {
-    store::setBalance(store::balance() + st.pot);
     char buf[32], num[16];
     games::credits(num, sizeof num, st.pot - 0, true);
     snprintf(buf, sizeof buf, "Ausgezahlt %s", num);
@@ -157,7 +158,7 @@ void onLeave(lv_event_t* e) {
 
 lv_obj_t* choice(const char* text, uint32_t color, int y, lv_event_cb_t cb, lv_obj_t** factor) {
   lv_obj_t* b = games::textButton(st.scr, color, 92, 44, text, &font_text14, cb);
-  lv_obj_set_pos(b, 222, y);
+  lv_obj_set_pos(b, 320 - SAFE - 92, y);
   lv_obj_t* l = lv_obj_get_child(b, 1);  // Kind 0 ist der Neonrahmen
   lv_obj_align(l, LV_ALIGN_CENTER, 0, -7);
   *factor = label(b, "", &font_text12, color);
@@ -185,18 +186,18 @@ void show() {
   st.potHint = label(scr, "Ass ist hoch", &font_text10, MUTED);
   lv_obj_set_pos(st.potHint, 152, 102);
 
-  st.btnHigh = choice("Höher", CYAN, 50, onHigh, &st.highFactor);
-  st.btnLow = choice("Tiefer", PINK, 100, onLow, &st.lowFactor);
+  st.btnHigh = choice("Höher", CYAN, 46, onHigh, &st.highFactor);
+  st.btnLow = choice("Tiefer", PINK, 96, onLow, &st.lowFactor);
   st.btnCash = games::textButton(scr, GOLD, 92, 34, "Auszahlen", &font_text14, onCash);
-  lv_obj_set_pos(st.btnCash, 222, 152);
+  lv_obj_set_pos(st.btnCash, 320 - SAFE - 92, 146);
 
   st.status = label(scr, "Einsatz wählen und starten", &font_text12, MUTED);
-  lv_obj_set_pos(st.status, 14, 160);
+  lv_obj_set_pos(st.status, 14, 158);
 
   st.stakeBar = games::stakeBar(scr, &st.stake, 124);
-  lv_obj_set_pos(st.stakeBar, 10, 205);
-  st.btnStart = games::textButton(scr, PINK, 82, 32, "Start", &font_bold16, onStart);
-  lv_obj_set_pos(st.btnStart, 142, 206);
+  lv_obj_set_pos(st.stakeBar, SAFE, ROW_Y);
+  st.btnStart = games::textButton(scr, PINK, 82, ROW_H, "Start", &font_bold16, onStart);
+  lv_obj_set_pos(st.btnStart, 144, ROW_Y);
 
   refresh();
   lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_MOVE_LEFT, 240, 0, true);

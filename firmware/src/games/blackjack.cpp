@@ -16,7 +16,8 @@ using namespace theme;
 namespace blackjack {
 namespace {
 
-constexpr int CARD_X = 10, DEALER_Y = 58, PLAYER_Y = 140, STEP = 30, MAX_CARDS = 8;
+// Kartenreihen links, Punktzahl in einer Spalte daneben (BADGE_X), Knoepfe rechts
+constexpr int CARD_X = SAFE, DEALER_Y = 44, PLAYER_Y = 118, STEP = 26, MAX_CARDS = 8, BADGE_X = 178;
 constexpr int DECK_X = 330, DECK_Y = -70;  // Karten kommen von oben rechts
 
 enum Phase : uint8_t { IDLE, DEALING, PLAYER, DEALER, DONE };
@@ -143,6 +144,7 @@ void resolve() {
 
   uint32_t back = payout(o, st.bet);
   store::setBalance(store::balance() + back);
+  store::roundDone(games::BLACKJACK, st.bet, back);
   updateBalance(st.balance);
   char buf[24];
   if (o == LOSE) {
@@ -321,8 +323,8 @@ void onLeave(lv_event_t* e) {
 lv_obj_t* valueBadge(int x, int y, const char* title) {
   lv_obj_t* t = label(st.scr, title, &font_text12, MUTED);
   lv_obj_set_pos(t, x, y);
-  lv_obj_t* v = label(st.scr, "", &font_bold16, TEXT);
-  lv_obj_set_pos(v, x + (int)strlen(title) * 7 + 8, y - 2);
+  lv_obj_t* v = label(st.scr, "", &font_bold20, TEXT);
+  lv_obj_set_pos(v, x, y + 15);
   return v;
 }
 
@@ -335,32 +337,33 @@ void show() {
   st.phase = IDLE;
   st.player.n = st.dealer.n = 0;
 
-  st.dealerValue = valueBadge(10, 41, "Dealer");
-  st.playerValue = valueBadge(10, 123, "Du");
+  st.dealerValue = valueBadge(BADGE_X, DEALER_Y + 12, "Dealer");
+  st.playerValue = valueBadge(BADGE_X, PLAYER_Y + 12, "Du");
 
   st.result = label(scr, "", &font_bold20, TEXT);
   lv_obj_set_width(st.result, 76);
   lv_obj_set_style_text_align(st.result, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_pos(st.result, 240, 48);
+  lv_obj_set_pos(st.result, 232, 44);
   st.resultSub = label(scr, "", &font_text10, MUTED);
   lv_obj_set_width(st.resultSub, 76);
   lv_obj_set_style_text_align(st.resultSub, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(st.resultSub, LV_LABEL_LONG_WRAP);
-  lv_obj_set_pos(st.resultSub, 240, 74);
+  lv_obj_set_pos(st.resultSub, 232, 68);
 
-  st.btnHit = games::textButton(scr, CYAN, 70, 32, "Karte", &font_text14, onHit);
-  lv_obj_set_pos(st.btnHit, 244, 100);
-  st.btnStand = games::textButton(scr, PINK, 70, 32, "Stehen", &font_text14, onStand);
-  lv_obj_set_pos(st.btnStand, 244, 138);
-  st.btnDouble = games::textButton(scr, GOLD, 70, 32, "Doppeln", &font_text14, onDouble);
-  lv_obj_set_pos(st.btnDouble, 244, 176);
-  st.btnDeal = games::textButton(scr, PINK, 70, 56, "Austeilen", &font_text14, onDeal);
-  lv_obj_set_pos(st.btnDeal, 244, 120);
+  constexpr int BX = 320 - SAFE - 74;
+  st.btnHit = games::textButton(scr, CYAN, 74, 32, "Karte", &font_text14, onHit);
+  lv_obj_set_pos(st.btnHit, BX, 104);
+  st.btnStand = games::textButton(scr, PINK, 74, 32, "Stehen", &font_text14, onStand);
+  lv_obj_set_pos(st.btnStand, BX, 146);
+  st.btnDouble = games::textButton(scr, GOLD, 74, ROW_H, "Doppeln", &font_text14, onDouble);
+  lv_obj_set_pos(st.btnDouble, BX, ROW_Y);
+  st.btnDeal = games::textButton(scr, PINK, 74, 56, "Austeilen", &font_text14, onDeal);
+  lv_obj_set_pos(st.btnDeal, BX, 116);
 
   st.stakeBar = games::stakeBar(scr, &st.stake, 124);
-  lv_obj_set_pos(st.stakeBar, 10, 205);
+  lv_obj_set_pos(st.stakeBar, SAFE, ROW_Y);
   st.status = label(scr, "Einsatz wählen", &font_text12, MUTED);
-  lv_obj_set_pos(st.status, 142, 214);
+  lv_obj_set_pos(st.status, SAFE + 132, ROW_Y + 8);
 
   st.timer = lv_timer_create(tick, 420, nullptr);
   lv_timer_pause(st.timer);

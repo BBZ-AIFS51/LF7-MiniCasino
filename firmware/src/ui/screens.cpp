@@ -1,4 +1,4 @@
-// Startbildschirm, Spielauswahl und vorlaeufige Spielseiten.
+// Startbildschirm, Spielauswahl, Anmelden per Karte.
 #include <Arduino.h>
 #include <esp_random.h>
 
@@ -12,6 +12,8 @@
 #include "../games/crash.h"
 #include "../games/hilo.h"
 #include "../games/mines.h"
+#include "../games/plinko.h"
+#include "../games/dice.h"
 #include "theme.h"
 #include "ui.h"
 
@@ -19,16 +21,16 @@ using namespace theme;
 
 namespace ui {
 
+// Reihenfolge wie games::GameId (Statistik)
 const GameInfo GAMES[GAME_COUNT] = {
-    {"Roulette", &img_roulette, PINK, "Rad drehen, auf Farbe oder Zahl setzen", "kommt in Schritt 3"},
-    {"Slots", &img_slots, CYAN, "Drei Walzen, fünf Gewinnlinien", "kommt in Schritt 4"},
-    {"Blackjack", &img_blackjack, PINK, "Näher an 21 als der Dealer", "kommt in Schritt 4"},
-    {"Mines", &img_mines, CYAN, "Diamanten finden, Minen meiden", "kommt in Schritt 4"},
-    {"Crash", &img_crash, PINK, "Aussteigen, bevor es kracht", "kommt in Schritt 4"},
-    {"Hi-Lo", &img_hilo, CYAN, "Höher oder tiefer?", "kommt in Schritt 4"},
+    {"Roulette", &img_roulette, PINK}, {"Slots", &img_slots, CYAN},   {"Blackjack", &img_blackjack, PINK},
+    {"Mines", &img_mines, CYAN},       {"Crash", &img_crash, PINK},   {"Hi-Lo", &img_hilo, CYAN},
+    {"Plinko", &img_plinko, PINK},     {"Würfel", &img_dice, CYAN},
 };
 
 namespace {
+Where where = Where::Splash;
+uint32_t seenRevision = 0;
 
 // ---------- Startbildschirm ----------
 
@@ -72,6 +74,7 @@ void onSplashTap(lv_event_t*) {
 }
 
 void showSplash() {
+  where = Where::Splash;
   lv_obj_t* scr = newScreen();
   lv_obj_t* logo = lv_image_create(scr);
   lv_image_set_src(logo, &img_logo);
@@ -135,31 +138,33 @@ void onOpenSettings(lv_event_t*) {
   settings::show();
 }
 
-void onBackHome(lv_event_t*) {
-  sound::play(sound::Click);
-  showHome(LV_SCR_LOAD_ANIM_MOVE_RIGHT);
-}
-
 void onBroke(lv_event_t*) {
   if (!games::broke()) return;
   sound::play(sound::Click);
   showRefill();
 }
 
+void onPlayer(lv_event_t*) {
+  sound::play(sound::Click);
+  showProfile();
+}
+
 }  // namespace
 
 void showHome(lv_screen_load_anim_t anim) {
+  where = Where::Home;
+  seenRevision = store::revision();
   lv_obj_t* scr = newScreen();
-  header(scr, nullptr, nullptr, onOpenSettings, onBroke);
+  header(scr, nullptr, nullptr, onOpenSettings, onBroke, onPlayer);
 
   if (games::broke()) {
     // Konto leer: Hinweis statt "Spiel wählen", pulsiert und fuehrt zum Nachschub
     lv_obj_t* row = lv_button_create(scr);
     lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, 320, 20);
-    lv_obj_set_pos(row, 0, 39);
+    lv_obj_set_size(row, 320 - 2 * SAFE, 20);
+    lv_obj_set_pos(row, SAFE, 39);
     lv_obj_t* l = label(row, "Pleite! Hier tippen für neue Chips  →", &font_text12, PINK);
-    lv_obj_align(l, LV_ALIGN_LEFT_MID, 12, 0);
+    lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
     lv_obj_add_event_cb(row, onBroke, LV_EVENT_CLICKED, nullptr);
     lv_anim_t p;
     lv_anim_init(&p);
@@ -172,57 +177,90 @@ void showHome(lv_screen_load_anim_t anim) {
     lv_anim_start(&p);
   } else {
     lv_obj_t* hint = label(scr, "Spiel wählen", &font_text12, MUTED);
-    lv_obj_set_pos(hint, 12, 42);
+    lv_obj_set_pos(hint, SAFE, 42);
   }
 
+  // 4 x 2 Kacheln, 12 px vom Rand weg
+  constexpr int COLS = 4, GAP = 8, TW = (320 - 2 * SAFE - (COLS - 1) * GAP) / COLS, TH = 78, TY = 60;
   for (int i = 0; i < GAME_COUNT; i++) {
     const GameInfo& g = GAMES[i];
-    lv_obj_t* tile = neonButton(scr, g.accent, 93, 84);
-    lv_obj_set_pos(tile, 12 + (i % 3) * 101, 60 + (i / 3) * 90);
+    lv_obj_t* tile = neonButton(scr, g.accent, TW, TH);
+    lv_obj_set_pos(tile, SAFE + (i % COLS) * (TW + GAP), TY + (i / COLS) * (TH + GAP));
 
     lv_obj_t* icon = lv_image_create(tile);
     lv_image_set_src(icon, g.icon);
-    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 2);
+    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 5);
 
     lv_obj_t* name = label(tile, g.name, &font_text14, TEXT);
-    lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -8);
+    lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -7);
 
     lv_obj_add_event_cb(tile, onTile, LV_EVENT_CLICKED, (void*)(intptr_t)i);
   }
   lv_screen_load_anim(scr, anim, 240, 0, true);
 }
 
-// Fertige Spiele starten direkt, die anderen zeigen vorerst eine Vorschau.
 void showGame(int id) {
+  where = Where::Game;
   switch (id) {
-    case 0: roulette::show(); return;
-    case 1: slots::show(); return;
-    case 2: blackjack::show(); return;
-    case 3: mines::show(); return;
-    case 4: crash::show(); return;
-    case 5: hilo::show(); return;
-    default: break;
+    case games::ROULETTE: roulette::show(); break;
+    case games::SLOTS: slots::show(); break;
+    case games::BLACKJACK: blackjack::show(); break;
+    case games::MINES: mines::show(); break;
+    case games::CRASH: crash::show(); break;
+    case games::HILO: hilo::show(); break;
+    case games::PLINKO: plinko::show(); break;
+    case games::DICE: dice::show(); break;
+    default: showHome(LV_SCR_LOAD_ANIM_FADE_IN); break;
   }
-  const GameInfo& g = GAMES[id];
-  lv_obj_t* scr = newScreen();
-  header(scr, g.name, onBackHome);
+}
 
-  lv_obj_t* icon = lv_image_create(scr);
-  lv_image_set_src(icon, g.icon);
-  lv_obj_align(icon, LV_ALIGN_CENTER, 0, -22);
+void setWhere(Where w) { where = w; }
+bool busy() { return where == Where::Game; }
 
-  lv_obj_t* teaser = label(scr, g.teaser, &font_text16, TEXT);
-  lv_obj_align(teaser, LV_ALIGN_CENTER, 0, 40);
-  lv_obj_t* soon = label(scr, g.comesIn, &font_text12, g.accent);
-  lv_obj_align(soon, LV_ALIGN_CENTER, 0, 64);
+void cardTapped(const uint8_t* uid, uint8_t len) {
+  char buf[64];
+  int idx = store::findCard(uid, len);
+  bool fresh = idx < 0;
+  if (fresh) idx = store::addCard(uid, len);
+  if (idx < 0) {
+    sound::play(sound::Error);
+    toast("Kein Platz mehr für neue Karten", RED);
+    return;
+  }
+  const char* name = store::account(idx).name;
+  Serial.printf("Karte: Konto %d (%s)%s\n", idx, name, fresh ? ", neu" : "");
+  if (idx == store::current()) {
+    sound::play(sound::Click);
+    snprintf(buf, sizeof buf, "Du bist schon angemeldet, %s", name);
+    toast(buf, CYAN);
+    return;
+  }
+  if (where == Where::Game) {
+    // mitten in einer Runde nicht das Konto unter den Fuessen wegziehen
+    sound::play(sound::Error);
+    toast("Erst zurück zur Spielauswahl, dann die Karte auflegen", GOLD);
+    seenRevision = store::revision();
+    return;
+  }
+  store::select(idx);
+  sound::play(sound::Chip);
+  if (fresh) {
+    char num[16];
+    formatCredits(num, sizeof num, store::balance());
+    snprintf(buf, sizeof buf, "Neue Karte: %s mit %s Chips", name, num);
+  } else {
+    snprintf(buf, sizeof buf, "Hallo, %s!", name);
+  }
+  showHome(LV_SCR_LOAD_ANIM_FADE_IN);
+  toast(buf, GREEN);
+}
 
-  lv_obj_t* back = neonButton(scr, g.accent, 140, 36, 18);
-  lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -14);
-  lv_obj_t* bl = label(back, "Zur Auswahl", &font_text14, TEXT);
-  lv_obj_center(bl);
-  lv_obj_add_event_cb(back, onBackHome, LV_EVENT_CLICKED, nullptr);
-
-  lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_MOVE_LEFT, 240, 0, true);
+void poll() {
+  if (store::revision() == seenRevision) return;
+  seenRevision = store::revision();
+  refreshHeaderBalance();
+  // Name oder Kontostand vom Web-Admin geaendert: Startseite neu aufbauen
+  if (where == Where::Home) showHome(LV_SCR_LOAD_ANIM_NONE);
 }
 
 void begin() {

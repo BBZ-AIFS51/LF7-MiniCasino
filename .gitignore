@@ -2,3 +2,6 @@
 __pycache__/
 simulation/wokwi/
 .claude/
+
+# PC-Simulator
+firmware/sim/.build/

@@ -2,16 +2,26 @@
 #include <Arduino.h>
 
 #include "app/hal.h"
+#include "app/nfc.h"
 #include "app/sound.h"
 #include "app/store.h"
+#include "app/web.h"
 #include "ui/ui.h"
 
 void setup() {
   Serial.begin(115200);
   hal::begin();
   store::begin();
+  nfc::begin();
   sound::begin();
   ui::begin();
+  web::begin();
 }
 
-void loop() { hal::loop(); }
+void loop() {
+  hal::loop();
+  uint8_t uid[nfc::UID_MAX], len = 0;
+  if (nfc::poll(uid, len)) ui::cardTapped(uid, len);
+  web::loop();
+  ui::poll();
+}

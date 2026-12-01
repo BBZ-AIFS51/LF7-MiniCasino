@@ -3,6 +3,8 @@
 #include <lvgl.h>
 #include <stdint.h>
 
+#include "../app/store.h"
+
 namespace games {
 
 // Gleichverteilt 0..n-1 aus dem Hardware-Zufallsgenerator, ohne Verzerrung durch den Rest
@@ -10,7 +12,10 @@ uint32_t randomBelow(uint32_t n);
 // Gleichverteilt in [0, 1)
 float randomUnit();
 
-constexpr uint32_t MIN_STAKE = 10;  // kleinster Einsatz; wer weniger hat, ist pleite
+constexpr uint32_t MIN_STAKE = store::MIN_STAKE;  // kleinster Einsatz; wer weniger hat, ist pleite
+
+// Nummern der Spiele, wie in ui::GAMES und in der Statistik
+enum GameId : uint8_t { ROULETTE, SLOTS, BLACKJACK, MINES, CRASH, HILO, PLINKO, DICE };
 constexpr uint32_t STAKES[] = {10, 20, 50, 100, 200, 500, 1000, 2000};  // Stufen fuer + und −
 
 // Einsatzwahl "−  50  +". + und − springen zur naechsten Stufe, Tippen auf den Betrag oeffnet das Ziffernfeld.

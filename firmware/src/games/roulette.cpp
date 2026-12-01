@@ -24,8 +24,9 @@ constexpr uint32_t CHIP_COLORS[4] = {CYAN, PINK, VIOLET, GOLD};
 constexpr uint32_t RED_CELL = 0xB81E50, BLACK_CELL = 0x1E1E38, GREEN_CELL = 0x0A9468, OUT_CELL = 0x2A2452;
 
 // Tisch: Null links, Zahlen in 3 Reihen x 12 Spalten, darunter Dutzende und einfache Chancen
-constexpr int COL_X = 28, COL_W = 24, ROW_Y = 44, ROW_H = 26;
-constexpr int DOZEN_Y = 123, OUT_Y = 147, BAND_H = 22;
+// Tisch von x 12 bis 308
+constexpr int ZERO_X = SAFE, ZERO_W = 18, COL_X = ZERO_X + ZERO_W + 2, COL_W = 23, GRID_Y = 44, CELL_H = 26;
+constexpr int DOZEN_Y = 123, OUT_Y = 147, BAND_H = 22, HIST_Y = 172;
 
 // Rad
 constexpr int CX = 110, CY = 140, WHEEL_D = 180;
@@ -224,7 +225,7 @@ void onSpin(lv_event_t*) {
 void drawHistory(lv_obj_t* scr) {
   for (int i = 0; i < st.historyLen; i++) {
     uint8_t n = st.history[i];
-    lv_obj_t* d = plain(scr, 6 + i * 21, 175, 18, 18);
+    lv_obj_t* d = plain(scr, SAFE + i * 21, HIST_Y, 18, 18);
     lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(d, col(cellColor(n)), 0);
@@ -242,16 +243,16 @@ void showTable(lv_screen_load_anim_t anim) {
   for (auto& m : st.markers) m = nullptr;
 
   char buf[4];
-  cell(scr, 4, ROW_Y, 22, 3 * ROW_H - 1, GREEN_CELL, "0", &font_text12, 0);
+  cell(scr, ZERO_X, GRID_Y, ZERO_W, 3 * CELL_H - 1, GREEN_CELL, "0", &font_text12, 0);
   for (int c = 0; c < 12; c++)
     for (int r = 0; r < 3; r++) {
       uint8_t n = 3 * (c + 1) - r;
       snprintf(buf, sizeof buf, "%u", n);
-      cell(scr, COL_X + c * COL_W, ROW_Y + r * ROW_H, COL_W - 1, ROW_H - 1, cellColor(n), buf, &font_text12, n);
+      cell(scr, COL_X + c * COL_W, GRID_Y + r * CELL_H, COL_W - 1, CELL_H - 1, cellColor(n), buf, &font_text12, n);
     }
   const char* dozens[3] = {"1. Dutzend", "2. Dutzend", "3. Dutzend"};
   for (int d = 0; d < 3; d++)
-    cell(scr, COL_X + d * 96, DOZEN_Y, 95, BAND_H, OUT_CELL, dozens[d], &font_text12, SLOT_DOZEN1 + d);
+    cell(scr, COL_X + d * 4 * COL_W, DOZEN_Y, 4 * COL_W - 1, BAND_H, OUT_CELL, dozens[d], &font_text12, SLOT_DOZEN1 + d);
   struct Out {
     const char* text;
     uint32_t bg;
@@ -259,16 +260,16 @@ void showTable(lv_screen_load_anim_t anim) {
   } outs[6] = {{"1–18", OUT_CELL, SLOT_LOW},  {"Gerade", OUT_CELL, SLOT_EVEN},  {"Rot", RED_CELL, SLOT_RED},
                {"Schwarz", BLACK_CELL, SLOT_BLACK}, {"Ungerade", OUT_CELL, SLOT_ODD}, {"19–36", OUT_CELL, SLOT_HIGH}};
   for (int k = 0; k < 6; k++)
-    cell(scr, COL_X + k * 48, OUT_Y, 47, BAND_H, outs[k].bg, outs[k].text, &font_text10, outs[k].slot);
+    cell(scr, COL_X + k * 2 * COL_W, OUT_Y, 2 * COL_W - 1, BAND_H, outs[k].bg, outs[k].text, &font_text10, outs[k].slot);
 
   drawHistory(scr);
   st.total = label(scr, "", &font_text12, MUTED);
-  lv_obj_align(st.total, LV_ALIGN_TOP_RIGHT, -8, 177);
+  lv_obj_align(st.total, LV_ALIGN_TOP_RIGHT, -SAFE, HIST_Y + 2);
 
   for (int i = 0; i < 4; i++) {
     lv_obj_t* chip = lv_obj_create(scr);
     lv_obj_remove_style_all(chip);
-    lv_obj_set_pos(chip, 8 + i * 36, 205);
+    lv_obj_set_pos(chip, SAFE + i * 36, ROW_Y + 1);
     lv_obj_set_size(chip, 30, 30);
     lv_obj_add_flag(chip, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(chip, 3);
@@ -283,13 +284,13 @@ void showTable(lv_screen_load_anim_t anim) {
   }
   refreshChips();
 
-  lv_obj_t* clear = neonButton(scr, VIOLET, 68, 32, 16);
-  lv_obj_set_pos(clear, 154, 204);
+  lv_obj_t* clear = neonButton(scr, VIOLET, 68, ROW_H, 16);
+  lv_obj_set_pos(clear, 156, ROW_Y);
   lv_obj_center(label(clear, "Löschen", &font_text12, TEXT));
   lv_obj_add_event_cb(clear, onClear, LV_EVENT_CLICKED, nullptr);
 
-  st.spin = neonButton(scr, PINK, 84, 34, 17);
-  lv_obj_set_pos(st.spin, 230, 203);
+  st.spin = neonButton(scr, PINK, 320 - SAFE - 232, ROW_H, 16);
+  lv_obj_set_pos(st.spin, 232, ROW_Y);
   lv_obj_center(label(st.spin, "Drehen", &font_bold16, TEXT));
   lv_obj_add_event_cb(st.spin, onSpin, LV_EVENT_CLICKED, nullptr);
 
@@ -347,6 +348,7 @@ void onContinue(lv_event_t*) {
 void showResult(lv_anim_t*) {
   st.wheelAngle = fmodf(st.wheelStart + st.wheelTurn, 360.0f);
   store::setBalance(store::balance() + st.win);
+  store::roundDone(games::ROULETTE, st.stake, st.win);
   updateBalance(st.wheelBalance);
 
   for (int i = 7; i > 0; i--) st.history[i] = st.history[i - 1];
@@ -379,7 +381,7 @@ void showResult(lv_anim_t*) {
   }
 
   lv_obj_t* again = neonButton(st.panel, CYAN, 90, 32, 16);
-  lv_obj_align(again, LV_ALIGN_TOP_MID, 0, 152);
+  lv_obj_align(again, LV_ALIGN_TOP_MID, 0, ROW_Y - 44);  // gleiche Hoehe wie die untere Knopfreihe
   lv_obj_center(label(again, "Weiter", &font_text14, TEXT));
   lv_obj_add_event_cb(again, onContinue, LV_EVENT_CLICKED, nullptr);
   Serial.printf("Roulette: %u, Einsatz %lu, Gewinn %lu, Konto %lu\n", n, (unsigned long)st.stake,
@@ -412,7 +414,7 @@ void startSpin() {
   st.ball = plain(scr, 0, 0, 10, 10);
   glow::attach(st.ball, 10, 10, 5, 0xFFFFFF, true);
 
-  st.panel = plain(scr, 214, 44, 102, 192);
+  st.panel = plain(scr, 210, 44, 320 - SAFE - 210, 186);
   lv_obj_add_flag(st.panel, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
   lv_obj_t* l1 = label(st.panel, "Nichts geht", &font_text14, TEXT);
   lv_obj_align(l1, LV_ALIGN_TOP_MID, 0, 40);

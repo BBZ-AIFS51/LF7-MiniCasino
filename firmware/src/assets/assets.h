@@ -8,6 +8,8 @@ LV_IMAGE_DECLARE(img_blackjack);
 LV_IMAGE_DECLARE(img_mines);
 LV_IMAGE_DECLARE(img_crash);
 LV_IMAGE_DECLARE(img_hilo);
+LV_IMAGE_DECLARE(img_plinko);
+LV_IMAGE_DECLARE(img_dice);
 LV_IMAGE_DECLARE(img_chip);
 LV_IMAGE_DECLARE(img_back);
 LV_IMAGE_DECLARE(img_gear);

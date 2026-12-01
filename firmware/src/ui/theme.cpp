@@ -73,8 +73,43 @@ lv_obj_t* label(lv_obj_t* parent, const char* text, const lv_font_t* font, uint3
   return l;
 }
 
+namespace {
+lv_obj_t* liveBalance = nullptr;  // Kontostand der aktuellen Kopfzeile
+
+void onBalanceDeleted(lv_event_t* e) {
+  if (lv_event_get_target(e) == liveBalance) liveBalance = nullptr;
+}
+
+// Wischen nach rechts wirkt wie der Zurueck-Knopf
+void onGesture(lv_event_t* e) {
+  lv_indev_t* in = lv_indev_active();
+  if (!in || lv_indev_get_gesture_dir(in) != LV_DIR_RIGHT) return;
+  lv_event_cb_t back = (lv_event_cb_t)lv_event_get_user_data(e);
+  lv_indev_wait_release(in);
+  back(e);
+}
+
+lv_obj_t* iconButton(lv_obj_t* bar, const lv_image_dsc_t* img, int w, lv_event_cb_t cb) {
+  lv_obj_t* b = lv_button_create(bar);
+  lv_obj_remove_style_all(b);
+  lv_obj_set_size(b, w, 28);
+  lv_obj_set_style_radius(b, 14, 0);
+  lv_obj_set_style_bg_color(b, col(TILE), 0);
+  lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(b, col(0x2A2850), LV_STATE_PRESSED);
+  lv_obj_set_style_border_width(b, 1, 0);
+  lv_obj_set_style_border_color(b, col(LINE), 0);
+  lv_obj_set_ext_click_area(b, 8);  // die Ecke zaehlt mit
+  lv_obj_t* icon = lv_image_create(b);
+  lv_image_set_src(icon, img);
+  lv_obj_center(icon);
+  lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+  return b;
+}
+}  // namespace
+
 lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_event_cb_t onSettings,
-                 lv_event_cb_t onBalance) {
+                 lv_event_cb_t onBalance, lv_event_cb_t onPlayer) {
   lv_obj_t* bar = lv_obj_create(scr);
   lv_obj_add_style(bar, &stHeader, 0);
   lv_obj_set_size(bar, 320, 36);
@@ -93,27 +128,37 @@ lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_even
   lv_obj_set_style_opa(line, LV_OPA_70, 0);
 
   if (onBack) {
-    lv_obj_t* back = lv_button_create(bar);
-    lv_obj_remove_style_all(back);
-    lv_obj_set_size(back, 56, 36);  // breit, damit die Ecke links oben sicher trifft
-    lv_obj_set_pos(back, 0, 0);
-    lv_obj_set_ext_click_area(back, 6);
-    lv_obj_t* icon = lv_image_create(back);
-    lv_image_set_src(icon, &img_back);
-    lv_obj_center(icon);
-    lv_obj_set_style_opa(back, LV_OPA_60, LV_STATE_PRESSED);
-    lv_obj_add_event_cb(back, onBack, LV_EVENT_CLICKED, nullptr);
+    // als Knopf sichtbar und etwas vom Rand weg, damit man ihn im Gehaeuse gut trifft
+    lv_obj_t* back = iconButton(bar, &img_back, 46, onBack);
+    lv_obj_set_pos(back, SAFE, 4);
+    lv_obj_add_event_cb(scr, onGesture, LV_EVENT_GESTURE, (void*)onBack);
   } else {
-    lv_obj_t* avatar = lv_obj_create(bar);
+    lv_obj_t* who = lv_button_create(bar);
+    lv_obj_remove_style_all(who);
+    lv_obj_set_size(who, 132, 30);
+    lv_obj_set_pos(who, SAFE, 3);
+    lv_obj_set_style_radius(who, 15, 0);
+    lv_obj_set_style_bg_color(who, col(0x2A2850), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(who, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_t* avatar = lv_obj_create(who);
     lv_obj_remove_style_all(avatar);
     lv_obj_set_size(avatar, 24, 24);
-    lv_obj_set_pos(avatar, 9, 6);
+    lv_obj_set_pos(avatar, 3, 3);
     glow::attach(avatar, 24, 24, 12, PINK, true);
-    char initial[2] = {store::playerName()[0], 0};
+    char initial[3] = {store::playerName()[0], 0, 0};
+    if ((uint8_t)initial[0] >= 0xC2) initial[1] = store::playerName()[1];  // Umlaut am Anfang
     lv_obj_t* l = label(avatar, initial, &font_text14, 0x2A0716);
     lv_obj_center(l);
-    lv_obj_t* name = label(bar, store::playerName(), &font_text14, TEXT);
-    lv_obj_align(name, LV_ALIGN_LEFT_MID, 41, 0);
+    lv_obj_t* name = label(who, store::playerName(), &font_text14, TEXT);
+    lv_obj_set_width(name, 100);
+    lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_align(name, LV_ALIGN_LEFT_MID, 33, 0);
+    if (onPlayer) {
+      lv_obj_set_ext_click_area(who, 6);
+      lv_obj_add_event_cb(who, onPlayer, LV_EVENT_CLICKED, nullptr);
+    } else {
+      lv_obj_remove_flag(who, LV_OBJ_FLAG_CLICKABLE);
+    }
   }
 
   if (title) {
@@ -124,7 +169,7 @@ lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_even
   lv_obj_t* pill = lv_obj_create(bar);
   lv_obj_remove_style_all(pill);
   lv_obj_set_size(pill, 96, 24);
-  lv_obj_align(pill, LV_ALIGN_RIGHT_MID, -8, 0);
+  lv_obj_align(pill, LV_ALIGN_RIGHT_MID, -SAFE, 0);
   lv_obj_remove_flag(pill, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_style_opa(glow::attach(pill, 96, 24, 12, CYAN), 150, 0);
   lv_obj_t* chip = lv_image_create(pill);
@@ -133,17 +178,11 @@ lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_even
   lv_obj_t* bal = label(pill, "", &font_text14, TEXT);
   lv_obj_align(bal, LV_ALIGN_RIGHT_MID, -10, 1);
   updateBalance(bal);
+  liveBalance = bal;
+  lv_obj_add_event_cb(bal, onBalanceDeleted, LV_EVENT_DELETE, nullptr);
   if (onSettings) {
-    lv_obj_t* gear = lv_button_create(bar);
-    lv_obj_remove_style_all(gear);
-    lv_obj_set_size(gear, 34, 34);
-    lv_obj_align(gear, LV_ALIGN_RIGHT_MID, -110, 0);
-    lv_obj_set_ext_click_area(gear, 6);
-    lv_obj_t* icon = lv_image_create(gear);
-    lv_image_set_src(icon, &img_gear);
-    lv_obj_center(icon);
-    lv_obj_set_style_opa(gear, LV_OPA_60, LV_STATE_PRESSED);
-    lv_obj_add_event_cb(gear, onSettings, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* gear = iconButton(bar, &img_gear, 36, onSettings);
+    lv_obj_align(gear, LV_ALIGN_RIGHT_MID, -SAFE - 96 - 8, 0);
   }
 
   if (onBalance) {
@@ -152,6 +191,51 @@ lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_even
     lv_obj_add_event_cb(pill, onBalance, LV_EVENT_CLICKED, nullptr);
   }
   return bal;
+}
+
+void refreshHeaderBalance() {
+  if (liveBalance) updateBalance(liveBalance);
+}
+
+namespace {
+lv_obj_t* toastObj = nullptr;
+void toastGone(lv_anim_t*) {
+  if (toastObj) lv_obj_delete(toastObj);
+  toastObj = nullptr;
+}
+void toastFade(void* obj, int32_t v) { lv_obj_set_style_opa((lv_obj_t*)obj, v, 0); }
+}  // namespace
+
+void toast(const char* text, uint32_t color) {
+  if (toastObj) {
+    lv_anim_delete(toastObj, toastFade);
+    lv_obj_delete(toastObj);
+  }
+  lv_obj_t* t = lv_obj_create(lv_layer_top());
+  lv_obj_remove_style_all(t);
+  lv_obj_set_style_bg_color(t, col(BG1), 0);
+  lv_obj_set_style_bg_opa(t, 245, 0);
+  lv_obj_set_style_radius(t, 16, 0);
+  lv_obj_set_style_border_width(t, 1, 0);
+  lv_obj_set_style_border_color(t, col(color), 0);
+  lv_obj_set_style_pad_hor(t, 14, 0);
+  lv_obj_set_style_pad_ver(t, 7, 0);
+  lv_obj_set_size(t, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_remove_flag(t, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_t* l = label(t, text, &font_text14, color);
+  lv_obj_set_style_max_width(l, 270, 0);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 44);
+  toastObj = t;
+  lv_anim_t a;
+  lv_anim_init(&a);
+  lv_anim_set_var(&a, t);
+  lv_anim_set_exec_cb(&a, toastFade);
+  lv_anim_set_values(&a, 255, 0);
+  lv_anim_set_duration(&a, 400);
+  lv_anim_set_delay(&a, 2200);
+  lv_anim_set_completed_cb(&a, toastGone);
+  lv_anim_start(&a);
 }
 
 lv_obj_t* neonButton(lv_obj_t* parent, uint32_t accent, int w, int h, int radius) {

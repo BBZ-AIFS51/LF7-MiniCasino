@@ -12,16 +12,28 @@ constexpr uint32_t GOLD = 0xFFD84D, GREEN = 0x3DFFA0, RED = 0xFF4D6D;
 
 inline lv_color_t col(uint32_t hex) { return lv_color_hex(hex); }
 
+// Im Gehaeuse trifft man den aeussersten Bildschirmrand schlecht. Knoepfe bleiben mindestens SAFE px davon weg,
+// die untere Knopfreihe liegt bei ROW_Y..ROW_Y+ROW_H.
+constexpr int SAFE = 12;
+constexpr int ROW_Y = 190, ROW_H = 32;
+
 void init();
 
 // Neuer Bildschirm mit dem dunklen Verlauf als Hintergrund.
 lv_obj_t* newScreen();
 
-// Kopfzeile. Mit onBack gibt es links einen Zurueck-Knopf, sonst Spielername.
+// Kopfzeile. Mit onBack gibt es links einen Zurueck-Knopf (Wischen nach rechts geht auch), sonst den Spieler.
 // Rechts der Kontostand; zurueck kommt dessen Label, damit Spiele ihn aktualisieren koennen.
-// Mit onSettings gibt es neben dem Kontostand ein Zahnrad, mit onBalance ist der Kontostand antippbar.
+// Mit onSettings gibt es neben dem Kontostand ein Zahnrad, mit onBalance ist der Kontostand antippbar,
+// mit onPlayer der Spielername (fuehrt zum Profil).
 lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_event_cb_t onSettings = nullptr,
-                 lv_event_cb_t onBalance = nullptr);
+                 lv_event_cb_t onBalance = nullptr, lv_event_cb_t onPlayer = nullptr);
+
+// Kontostand in der Kopfzeile neu zeigen (nach Aenderungen vom Web-Admin)
+void refreshHeaderBalance();
+
+// Kurze Meldung oben in der Mitte, verschwindet von selbst
+void toast(const char* text, uint32_t color = TEXT);
 
 // Flaeche mit Leuchtrand in der Akzentfarbe, leuchtet beim Druecken auf. Kind 0 ist der Rahmen.
 lv_obj_t* neonButton(lv_obj_t* parent, uint32_t accent, int w, int h, int radius = 14);

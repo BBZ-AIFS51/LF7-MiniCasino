@@ -1,4 +1,5 @@
-// Nachschub, wenn das Konto leer ist: zur Strafe 1000-mal tippen, dann gibt es wieder 1.000 Chips.
+// Nachschub, wenn das Konto leer ist: zur Strafe 250-mal tippen, dann gibt es wieder 1.000 Chips.
+// Beide Zahlen stehen in den Einstellungen (Web-Admin).
 #include <Arduino.h>
 #include <stdio.h>
 
@@ -13,9 +14,11 @@ using namespace theme;
 namespace ui {
 namespace {
 
-constexpr uint16_t GOAL = 1000;
-constexpr uint32_t REWARD = store::START_BALANCE;
-uint16_t taps = 0;  // bleibt bis zum Neustart, auch wenn man zwischendurch rausgeht
+uint16_t taps = 0;     // bleibt, auch wenn man zwischendurch rausgeht
+int tapsAccount = -1;  // fuer wen gezaehlt wird; bei einem anderen Konto faengt es von vorn an
+
+uint16_t goal() { return store::settings().refillTaps ? store::settings().refillTaps : 1; }
+uint32_t reward() { return store::settings().refillReward; }
 
 struct {
   lv_obj_t* balance;
@@ -30,11 +33,19 @@ struct {
 } rs;
 
 const char* stageText(uint16_t n) {
-  if (n == 0) return "Zur Strafe 1000-mal auf den Kreis tippen. Dann gibt es wieder 1.000 Chips.";
-  if (n < 250) return "Ganz ruhig weitertippen. Jeder Tipper zählt.";
-  if (n < 500) return "Ein Viertel ist geschafft.";
-  if (n < 750) return "Halbzeit! Die Finger halten durch.";
-  if (n < 900) return "Drei Viertel. Jetzt nicht aufhören.";
+  static char first[96];
+  uint32_t g = goal();
+  if (n == 0) {
+    char num[16];
+    formatCredits(num, sizeof num, reward());
+    snprintf(first, sizeof first, "Zur Strafe %u-mal auf den Kreis tippen. Dann gibt es wieder %s Chips.",
+             (unsigned)g, num);
+    return first;
+  }
+  if (n * 4 < g) return "Ganz ruhig weitertippen. Jeder Tipper zählt.";
+  if (n * 2 < g) return "Ein Viertel ist geschafft.";
+  if (n * 4 < g * 3) return "Halbzeit! Die Finger halten durch.";
+  if (n * 10 < g * 9) return "Drei Viertel. Jetzt nicht aufhören.";
   return "Gleich geschafft!";
 }
 
@@ -51,21 +62,25 @@ void refresh() {
 }
 
 void finish() {
+  uint16_t n = taps;
   taps = 0;
   rs.done = true;
   rs.doneAt = millis();
-  store::setBalance(store::balance() + REWARD);
+  store::refilled(reward(), n);
   updateBalance(rs.balance);
-  lv_arc_set_value(rs.arc, GOAL);
+  lv_arc_set_value(rs.arc, goal());
   lv_obj_set_style_arc_color(rs.arc, col(GREEN), LV_PART_INDICATOR);
   lv_label_set_text(rs.title, "Geschafft!");
   lv_obj_set_style_text_color(rs.title, col(GREEN), 0);
-  lv_label_set_text(rs.text, "1.000 Chips sind wieder auf dem Konto. Diesmal mit Plan setzen.");
+  char num[16], buf[80];
+  formatCredits(num, sizeof num, reward());
+  snprintf(buf, sizeof buf, "%s Chips sind wieder auf dem Konto. Diesmal mit Plan setzen.", num);
+  lv_label_set_text(rs.text, buf);
   lv_label_set_text(rs.count, "Weiter");
   lv_obj_set_style_text_font(rs.count, &font_bold20, 0);
   lv_label_set_text(rs.sub, "zur Spielauswahl");
   sound::play(sound::BigWin);
-  Serial.printf("Nachschub: +%lu, Konto %lu\n", (unsigned long)REWARD, (unsigned long)store::balance());
+  Serial.printf("Nachschub: +%lu, Konto %lu\n", (unsigned long)reward(), (unsigned long)store::balance());
 }
 
 void onTap(lv_event_t*) {
@@ -77,12 +92,12 @@ void onTap(lv_event_t*) {
     return;
   }
   taps++;
-  if (taps >= GOAL) {
+  if (taps >= goal()) {
     refresh();
     finish();
     return;
   }
-  sound::play(taps % 100 == 0 ? sound::Chip : sound::Tick);
+  sound::play(taps % 50 == 0 ? sound::Chip : sound::Tick);
   refresh();
 }
 
@@ -95,8 +110,12 @@ void onBack(lv_event_t*) {
 
 void showRefill() {
   lv_obj_t* scr = newScreen();
+  setWhere(Where::Other);
   rs = {};
   rs.balance = header(scr, "Nachschub", onBack);
+  if (tapsAccount != store::current()) taps = 0;
+  tapsAccount = store::current();
+  if (taps >= goal()) taps = goal() - 1;  // Ziel wurde im Admin kleiner gemacht
 
   rs.title = label(scr, "Pleite!", &font_bold28, PINK);
   lv_obj_set_pos(rs.title, 14, 52);
@@ -105,19 +124,21 @@ void showRefill() {
   lv_label_set_long_mode(rs.text, LV_LABEL_LONG_MODE_WRAP);
   lv_obj_set_pos(rs.text, 14, 92);
   lv_obj_t* gl = label(scr, "Gutschrift", &font_text10, MUTED);
-  lv_obj_set_pos(gl, 14, 180);
-  lv_obj_t* gv = label(scr, "+1.000", &font_bold20, GOLD);
-  lv_obj_set_pos(gv, 14, 194);
+  lv_obj_set_pos(gl, 14, 176);
+  char plus[16];
+  games::credits(plus, sizeof plus, reward(), true);
+  lv_obj_t* gv = label(scr, plus, &font_bold20, GOLD);
+  lv_obj_set_pos(gv, 14, 190);
 
   // Fortschrittsring um den Tipp-Kreis
-  constexpr int CX = 236, CY = 140, RING = 160, BTN = 124;
+  constexpr int CX = 228, CY = 134, RING = 156, BTN = 120;  // Ring bleibt 14 px vom Rand weg
   rs.arc = lv_arc_create(scr);
   lv_obj_remove_style_all(rs.arc);  // sonst liegt ein weisses Feld hinter dem Ring
   lv_obj_set_size(rs.arc, RING, RING);
   lv_obj_set_pos(rs.arc, CX - RING / 2, CY - RING / 2);
   lv_arc_set_rotation(rs.arc, 270);
   lv_arc_set_bg_angles(rs.arc, 0, 360);
-  lv_arc_set_range(rs.arc, 0, GOAL);
+  lv_arc_set_range(rs.arc, 0, goal());
   lv_obj_remove_flag(rs.arc, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_style_opa(rs.arc, LV_OPA_TRANSP, LV_PART_KNOB);
   lv_obj_set_style_arc_width(rs.arc, 7, LV_PART_MAIN);
@@ -132,7 +153,10 @@ void showRefill() {
   lv_obj_add_event_cb(btn, onTap, LV_EVENT_PRESSED, nullptr);
   rs.count = label(btn, "", &font_bold40, TEXT);
   lv_obj_align(rs.count, LV_ALIGN_CENTER, 0, -8);
-  rs.sub = label(btn, "von 1.000", &font_text12, MUTED);
+  char of[24], gnum[16];
+  formatCredits(gnum, sizeof gnum, goal());
+  snprintf(of, sizeof of, "von %s", gnum);
+  rs.sub = label(btn, of, &font_text12, MUTED);
   lv_obj_align(rs.sub, LV_ALIGN_CENTER, 0, 24);
 
   refresh();

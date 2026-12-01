@@ -215,7 +215,7 @@ void askAmount(const char* title, uint32_t current, uint32_t min, uint32_t max, 
   key(root, 12, 186, 132, 38, LINE, "Abbrechen", &font_text14, onCancel, 0);
 
   // rechts: Ziffern 1-9, darunter Loeschen, 0, OK
-  constexpr int KX = 158, KY = 14, KW = 46, KH = 47, KG = 6;
+  constexpr int KX = 154, KY = 16, KW = 46, KH = 46, KG = 6;  // rechts bleiben 16 px bis zum Rand
   for (int i = 0; i < 9; i++) {
     char txt[2] = {(char)('1' + i), 0};
     key(root, KX + (i % 3) * (KW + KG), KY + (i / 3) * (KH + KG), KW, KH, CYAN, txt, &font_bold20, onDigit,

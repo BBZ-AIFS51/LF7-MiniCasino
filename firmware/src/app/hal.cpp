@@ -9,6 +9,7 @@
 #include "Touch.h"
 #include "board.h"
 #include "store.h"
+#include "../ui/ui.h"
 
 namespace {
 constexpr int W = 320, H = 240, BUF_LINES = 40;
@@ -28,7 +29,8 @@ void flushCb(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
   lv_display_flush_ready(d);
 }
 
-// Tippen ueber USB ("t x y"), damit Screenshots aller Bildschirme ohne Finger gehen. "k 5" setzt das Konto.
+// Tippen ueber USB ("t x y"), damit Screenshots aller Bildschirme ohne Finger gehen. "k 5" setzt das Konto,
+// "c 04A1B2C3" tut so, als laege diese Karte auf dem NFC-Leser.
 int16_t fakeX = 0, fakeY = 0;
 uint32_t fakeUntil = 0;
 char cmd[24];
@@ -40,6 +42,16 @@ Tap taps[12];
 uint8_t tapCount = 0;
 bool wasDown = false;
 
+// Im Gehaeuse reicht der Finger nicht ganz bis an den Rand, und der Touch meldet dort ungenau.
+// Die aeusseren EDGE px werden deshalb auf die Haelfte gestaucht: ein Tipper ganz am Rand landet
+// EDGE/2 px weiter innen und trifft so noch den Knopf, der dort beginnt (Knoepfe halten theme::SAFE Abstand).
+constexpr int EDGE = 20;
+int16_t pullIn(int16_t v, int16_t max) {
+  if (v < EDGE) return EDGE - (EDGE - v) / 2;
+  if (v > max - EDGE) return max - EDGE + (v - (max - EDGE)) / 2;
+  return v;
+}
+
 void touchCb(lv_indev_t*, lv_indev_data_t* data) {
   int16_t x, y;
   if (millis() < fakeUntil) {
@@ -47,8 +59,8 @@ void touchCb(lv_indev_t*, lv_indev_data_t* data) {
     data->point.y = fakeY;
     data->state = LV_INDEV_STATE_PRESSED;
   } else if (touch.read(x, y)) {
-    data->point.x = x;
-    data->point.y = y;
+    data->point.x = pullIn(x, W - 1);
+    data->point.y = pullIn(y, H - 1);
     data->state = LV_INDEV_STATE_PRESSED;
     if (!wasDown) taps[tapCount++ % 12] = {touch.rawX, touch.rawY, x, y};
     wasDown = true;
@@ -165,7 +177,15 @@ void loop() {
         }
       } else if (cmdLen && sscanf(cmd, "k %lu", &k) == 1) {  // Kontostand setzen, zum Testen
         store::setBalance(k);
+        store::touch();
         Serial.printf("Konto %lu\n", k);
+      } else if (cmdLen > 2 && cmd[0] == 'c' && cmd[1] == ' ') {  // Karte vortaeuschen: "c 04A1B2C3"
+        uint8_t uid[10], n = 0;
+        for (const char* q = cmd + 2; q[0] && q[1] && n < sizeof uid; q += 2) {
+          char h[3] = {q[0], q[1], 0};
+          uid[n++] = (uint8_t)strtoul(h, nullptr, 16);
+        }
+        if (n) ui::cardTapped(uid, n);
       }
       cmdLen = 0;
     } else if (cmdLen < sizeof cmd - 1) {
