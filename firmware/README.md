@@ -42,14 +42,16 @@ Wer pleite ist, tippt 250-mal auf den Kreis und bekommt 1.000 Chips (beides im W
 
 Leser: **PN532 V3**, an die I2C-Buchse des Displays (1,25 mm, 4 Pins).
 
-| PN532 | Display (I2C-Buchse) |
-|---|---|
-| VCC | 3V3 |
-| GND | GND |
-| SDA | SDA (IO16) |
-| SCL | SCL (IO15) |
+![NFC-Leser anschließen](docs/nfc_anschluss.png)
 
-Die Beschriftung der Pins steht auf der Platine neben der Buchse; nach Namen verbinden, nicht nach Reihenfolge. DIP-Schalter am PN532 auf **I2C**: Schalter 1 an, Schalter 2 aus. Der Leser teilt sich den Bus mit dem Touch (Adresse 0x24).
+| PN532 | Display (I2C-Buchse, von Pin 1 an) |
+|---|---|
+| VCC | 3.3V |
+| GND | GND |
+| SCL | IO15 (SCL) |
+| SDA | IO16 (SDA) |
+
+Die Beschriftung steht auf der Display-Rückseite neben der Buchse; nach Namen verbinden, nicht nach der Farbe am Kabel. DIP-Schalter am PN532 auf **I2C**: Schalter 1 an, Schalter 2 aus. Der Leser teilt sich den Bus mit dem Touch (Adresse 0x24). Die Zeichnung erzeugt `tools/make_nfc_guide.py`.
 
 So funktioniert es:
 - Nach dem Einschalten spielt der **Gast**.
