@@ -9,7 +9,8 @@
 
 class Preferences {
  public:
-  bool begin(const char* ns, bool readOnly = false) {
+  bool begin(const char* ns, bool readOnly = false, const char* partition = nullptr) {
+    (void)partition;
     ns_ = ns;
     (void)readOnly;
     return true;

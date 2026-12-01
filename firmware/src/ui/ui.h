@@ -9,7 +9,7 @@ struct GameInfo {
   const lv_image_dsc_t* icon;
   uint32_t accent;
 };
-constexpr int GAME_COUNT = 8;
+constexpr int GAME_COUNT = 24;
 extern const GameInfo GAMES[GAME_COUNT];
 
 void begin();  // Theme laden, Startbildschirm zeigen

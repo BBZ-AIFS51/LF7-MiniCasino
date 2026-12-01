@@ -15,7 +15,17 @@ float randomUnit();
 constexpr uint32_t MIN_STAKE = store::MIN_STAKE;  // kleinster Einsatz; wer weniger hat, ist pleite
 
 // Nummern der Spiele, wie in ui::GAMES und in der Statistik
-enum GameId : uint8_t { ROULETTE, SLOTS, BLACKJACK, MINES, CRASH, HILO, PLINKO, DICE };
+enum GameId : uint8_t {
+  ROULETTE, SLOTS, BLACKJACK, MINES, CRASH, HILO, PLINKO, DICE,
+  COIN, LIMBO, TOWER, BALLOON, KENO, SCRATCH, WHEEL, RACE,
+  POKER, BACCARAT, WAR, CUPS, SICBO, SEVEN, RPS, PENALTY,
+  GAME_IDS
+};
+static_assert(GAME_IDS == store::GAMES, "Statistik braucht einen Platz je Spiel");
+
+// Runde abrechnen: Gewinn gutschreiben, Statistik, Kontostand in der Kopfzeile, passender Klang.
+// stake = alles, was in der Runde gesetzt wurde (schon abgezogen), payout = was zurueckkommt (0 bei Verlust).
+void settle(GameId game, uint32_t stake, uint32_t payout, lv_obj_t* balanceLabel);
 constexpr uint32_t STAKES[] = {10, 20, 50, 100, 200, 500, 1000, 2000};  // Stufen fuer + und −
 
 // Einsatzwahl "−  50  +". + und − springen zur naechsten Stufe, Tippen auf den Betrag oeffnet das Ziffernfeld.

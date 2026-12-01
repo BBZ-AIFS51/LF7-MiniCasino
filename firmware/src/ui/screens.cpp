@@ -14,6 +14,22 @@
 #include "../games/mines.h"
 #include "../games/plinko.h"
 #include "../games/dice.h"
+#include "../games/coin.h"
+#include "../games/limbo.h"
+#include "../games/tower.h"
+#include "../games/balloon.h"
+#include "../games/keno.h"
+#include "../games/scratch.h"
+#include "../games/wheel.h"
+#include "../games/race.h"
+#include "../games/poker.h"
+#include "../games/baccarat.h"
+#include "../games/war.h"
+#include "../games/cups.h"
+#include "../games/sicbo.h"
+#include "../games/seven.h"
+#include "../games/rps.h"
+#include "../games/penalty.h"
 #include "theme.h"
 #include "ui.h"
 
@@ -21,16 +37,23 @@ using namespace theme;
 
 namespace ui {
 
-// Reihenfolge wie games::GameId (Statistik)
+// Reihenfolge wie games::GameId (Statistik). Farben wechseln wie ein Schachbrett, je Reihe versetzt.
 const GameInfo GAMES[GAME_COUNT] = {
-    {"Roulette", &img_roulette, PINK}, {"Slots", &img_slots, CYAN},   {"Blackjack", &img_blackjack, PINK},
-    {"Mines", &img_mines, CYAN},       {"Crash", &img_crash, PINK},   {"Hi-Lo", &img_hilo, CYAN},
-    {"Plinko", &img_plinko, PINK},     {"Würfel", &img_dice, CYAN},
+    {"Roulette", &img_roulette, PINK},  {"Slots", &img_slots, CYAN},       {"Blackjack", &img_blackjack, PINK},
+    {"Mines", &img_mines, CYAN},        {"Crash", &img_crash, CYAN},       {"Hi-Lo", &img_hilo, PINK},
+    {"Plinko", &img_plinko, CYAN},      {"Würfel", &img_dice, PINK},       {"Münzwurf", &img_coin, PINK},
+    {"Limbo", &img_limbo, CYAN},        {"Turm", &img_tower, PINK},        {"Ballon", &img_balloon, CYAN},
+    {"Keno", &img_keno, CYAN},          {"Rubbellos", &img_scratch, PINK}, {"Glücksrad", &img_wheel_icon, CYAN},
+    {"Rennen", &img_race, PINK},        {"Poker", &img_poker, PINK},       {"Baccarat", &img_baccarat, CYAN},
+    {"Krieg", &img_war, PINK},          {"Hütchen", &img_cups, CYAN},      {"Sic Bo", &img_sicbo, CYAN},
+    {"Sieben", &img_seven, PINK},       {"Schnick", &img_rps, CYAN},       {"Elfmeter", &img_penalty, PINK},
 };
+static_assert(GAME_COUNT == games::GAME_IDS, "jedes Spiel braucht eine Kachel");
 
 namespace {
 Where where = Where::Splash;
 uint32_t seenRevision = 0;
+int32_t homeScroll = 0;  // Startseite merkt sich, wie weit gescrollt war
 
 // ---------- Startbildschirm ----------
 
@@ -128,6 +151,7 @@ void showSplash() {
 
 void onTile(lv_event_t* e) {
   int id = (int)(intptr_t)lv_event_get_user_data(e);
+  homeScroll = lv_obj_get_scroll_y(lv_obj_get_parent((lv_obj_t*)lv_event_get_current_target(e)));
   Serial.printf("Spiel %s\n", GAMES[id].name);
   sound::play(sound::Click);
   showGame(id);
@@ -178,24 +202,48 @@ void showHome(lv_screen_load_anim_t anim) {
   } else {
     lv_obj_t* hint = label(scr, "Spiel wählen", &font_text12, MUTED);
     lv_obj_set_pos(hint, SAFE, 42);
+    char more[24];
+    snprintf(more, sizeof more, "%d Spiele ↓", GAME_COUNT);
+    lv_obj_t* count = label(scr, more, &font_text12, MUTED);
+    lv_obj_align(count, LV_ALIGN_TOP_RIGHT, -SAFE, 42);
   }
 
-  // 4 x 2 Kacheln, 12 px vom Rand weg
-  constexpr int COLS = 4, GAP = 8, TW = (320 - 2 * SAFE - (COLS - 1) * GAP) / COLS, TH = 78, TY = 60;
+  // 4 Spalten, nach unten scrollbar. Der Bereich endet 12 px ueber dem Rand.
+  constexpr int COLS = 4, GAP = 8, TW = (320 - 2 * SAFE - (COLS - 1) * GAP) / COLS, TH = 78;
+  constexpr int GY = 56, GH = 240 - SAFE - GY;
+  lv_obj_t* grid = lv_obj_create(scr);
+  lv_obj_remove_style_all(grid);
+  lv_obj_set_pos(grid, 0, GY);
+  lv_obj_set_size(grid, 320, GH);
+  lv_obj_add_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_remove_flag(grid, LV_OBJ_FLAG_SCROLL_ELASTIC);
+  lv_obj_set_scroll_dir(grid, LV_DIR_VER);
+  lv_obj_set_scrollbar_mode(grid, LV_SCROLLBAR_MODE_AUTO);  // immer sichtbar: unten kommen noch Spiele
+  lv_obj_set_style_width(grid, 3, LV_PART_SCROLLBAR);
+  lv_obj_set_style_bg_color(grid, col(CYAN), LV_PART_SCROLLBAR);
+  lv_obj_set_style_bg_opa(grid, LV_OPA_60, LV_PART_SCROLLBAR);
+  lv_obj_set_style_pad_right(grid, 3, LV_PART_SCROLLBAR);
+  lv_obj_set_style_pad_bottom(grid, 6, 0);
   for (int i = 0; i < GAME_COUNT; i++) {
     const GameInfo& g = GAMES[i];
-    lv_obj_t* tile = neonButton(scr, g.accent, TW, TH);
-    lv_obj_set_pos(tile, SAFE + (i % COLS) * (TW + GAP), TY + (i / COLS) * (TH + GAP));
+    lv_obj_t* tile = neonButton(grid, g.accent, TW, TH);
+    lv_obj_set_pos(tile, SAFE + (i % COLS) * (TW + GAP), 4 + (i / COLS) * (TH + GAP));
 
     lv_obj_t* icon = lv_image_create(tile);
     lv_image_set_src(icon, g.icon);
     lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 5);
 
-    lv_obj_t* name = label(tile, g.name, &font_text14, TEXT);
+    // lange Namen etwas kleiner, damit sie in die Kachel passen
+    lv_point_t size;
+    lv_text_get_size(&size, g.name, &font_text14, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const lv_font_t* f = size.x > TW - 8 ? &font_text12 : &font_text14;
+    lv_obj_t* name = label(tile, g.name, f, TEXT);
     lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -7);
 
     lv_obj_add_event_cb(tile, onTile, LV_EVENT_CLICKED, (void*)(intptr_t)i);
   }
+  lv_obj_update_layout(grid);
+  lv_obj_scroll_to_y(grid, homeScroll, LV_ANIM_OFF);
   lv_screen_load_anim(scr, anim, 240, 0, true);
 }
 
@@ -210,6 +258,22 @@ void showGame(int id) {
     case games::HILO: hilo::show(); break;
     case games::PLINKO: plinko::show(); break;
     case games::DICE: dice::show(); break;
+    case games::COIN: coin::show(); break;
+    case games::LIMBO: limbo::show(); break;
+    case games::TOWER: tower::show(); break;
+    case games::BALLOON: balloon::show(); break;
+    case games::KENO: keno::show(); break;
+    case games::SCRATCH: scratch::show(); break;
+    case games::WHEEL: wheel::show(); break;
+    case games::RACE: race::show(); break;
+    case games::POKER: poker::show(); break;
+    case games::BACCARAT: baccarat::show(); break;
+    case games::WAR: war::show(); break;
+    case games::CUPS: cups::show(); break;
+    case games::SICBO: sicbo::show(); break;
+    case games::SEVEN: seven::show(); break;
+    case games::RPS: rps::show(); break;
+    case games::PENALTY: penalty::show(); break;
     default: showHome(LV_SCR_LOAD_ANIM_FADE_IN); break;
   }
 }

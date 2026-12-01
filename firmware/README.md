@@ -21,7 +21,18 @@ Konten, Kontostände und Einstellungen bleiben beim Aufspielen erhalten (sie lie
 
 ## Spiele
 
-Roulette, Slots, Blackjack, Mines, Crash, Hi-Lo, **Plinko** (drei Risikostufen, mehrere Kugeln gleichzeitig) und **Würfel** (Unter oder Über einer Grenze, die man mit dem Regler wählt). Jedes Spiel zahlt im Schnitt 95 bis 98 % zurück; die Regeln stehen jeweils in `src/games/*_rules.h` und werden beim Bauen geprüft.
+24 Spiele, die Startseite scrollt nach unten:
+
+| | | | |
+|---|---|---|---|
+| Roulette | Slots | Blackjack | Mines |
+| Crash | Hi-Lo | Plinko (3 Risikostufen) | Würfel (Unter/Über) |
+| Münzwurf (mit Verdoppeln) | Limbo | Turm (3 Stufen) | Ballon |
+| Keno | Rubbellos | Glücksrad | Rennen |
+| Poker (Jacks or Better) | Baccarat | Krieg | Hütchen |
+| Sic Bo | Sieben (Unter/Über 7) | Schnick (Schere, Stein, Papier) | Elfmeter |
+
+Jedes Spiel zahlt im Schnitt 95 bis 98 % zurück; die Regeln stehen jeweils in `src/games/*_rules.h` und werden beim Bauen geprüft (`static_assert`).
 
 Bedienung: Knöpfe halten mindestens 12 px Abstand zum Bildschirmrand, weil man im Gehäuse den äußersten Rand schlecht trifft. Zurück geht mit dem Pfeil oben links oder durch Wischen nach rechts.
 

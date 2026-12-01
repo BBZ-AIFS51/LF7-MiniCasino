@@ -173,6 +173,193 @@ def tile_icon(img, size=46):
     return img.convert("RGBa").resize((size, size), Image.LANCZOS).convert("RGBA")
 
 
+def font(size):
+    return ImageFont.truetype(str(FONTS / "Outfit-700.ttf"), S(size))
+
+
+def die(d, x, y, r, pips, w=2):
+    d.rounded_rectangle([x - S(r), y - S(r), x + S(r), y + S(r)], radius=S(r * 0.35), outline=255, width=S(w))
+    k = r * 0.48
+    spots = {1: [(0, 0)], 2: [(-1, -1), (1, 1)], 3: [(-1, -1), (0, 0), (1, 1)], 4: [(-1, -1), (1, -1), (-1, 1), (1, 1)],
+             5: [(-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)], 6: [(-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (1, 1)]}[pips]
+    pr = max(1.3, r * 0.17)
+    for sx, sy in spots:
+        cx, cy = x + S(sx * k), y + S(sy * k)
+        d.ellipse([cx - S(pr), cy - S(pr), cx + S(pr), cy + S(pr)], fill=255)
+
+
+def icon_coin(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.ellipse([c - S(17), c - S(17), c + S(17), c + S(17)], outline=255, width=S(2.5))
+    d.ellipse([c - S(12.5), c - S(12.5), c + S(12.5), c + S(12.5)], outline=255, width=S(1.2))
+    d.text((c, c + S(1)), "K", font=font(17), fill=255, anchor="mm")
+    return m
+
+
+def icon_limbo(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.line([(c - S(18), c + S(3)), (c + S(18), c + S(3))], fill=255, width=S(2))
+    d.line([(c - S(13), c + S(16)), (c + S(11), c - S(13))], fill=255, width=S(3))
+    d.polygon([(c + S(16), c - S(18)), (c + S(4), c - S(14)), (c + S(13), c - S(6))], fill=255)
+    return m
+
+
+def icon_tower(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    for r in range(4):
+        y = c + S(12) - r * S(9)
+        for k in range(3):
+            x = c - S(12) + k * S(12)
+            box = [x - S(4.5), y - S(3.5), x + S(4.5), y + S(3.5)]
+            if r == 3 and k == 1:
+                d.rounded_rectangle(box, radius=S(1.5), fill=255)
+            else:
+                d.rounded_rectangle(box, radius=S(1.5), outline=255, width=S(1.6))
+    return m
+
+
+def icon_balloon(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.ellipse([c - S(12), c - S(19), c + S(12), c + S(9)], outline=255, width=S(2.5))
+    d.polygon([(c, c + S(9)), (c - S(3), c + S(13)), (c + S(3), c + S(13))], fill=255)
+    pts = [(c + np.sin(t * 2.5) * S(3), c + S(13) + t * S(2.6)) for t in np.linspace(0, 2.2, 12)]
+    d.line(pts, fill=255, width=S(1.5), joint="curve")
+    d.arc([c - S(7), c - S(14), c + S(1), c - S(4)], 190, 260, fill=255, width=S(2))  # Glanz
+    return m
+
+
+def icon_keno(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    on = {(0, 0), (1, 1), (2, 0), (1, 2)}
+    for r in range(3):
+        for k in range(3):
+            x, y = c + (k - 1) * S(12), c + (r - 1) * S(12)
+            box = [x - S(4.5), y - S(4.5), x + S(4.5), y + S(4.5)]
+            if (k, r) in on:
+                d.ellipse(box, fill=255)
+            else:
+                d.ellipse(box, outline=255, width=S(1.5))
+    return m
+
+
+def icon_scratch(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.rounded_rectangle([c - S(18), c - S(13), c + S(18), c + S(13)], radius=S(4), outline=255, width=S(2))
+    pts = [(c - S(13) + i * S(3.2), c - S(5) + (S(5) if i % 2 else 0)) for i in range(9)]
+    d.line(pts, fill=255, width=S(2), joint="curve")
+    d.text((c + S(10), c + S(5)), "?", font=font(13), fill=255, anchor="mm")
+    return m
+
+
+def icon_wheel_icon(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.ellipse([c - S(16), c - S(13), c + S(16), c + S(19)], outline=255, width=S(2.5))
+    cy = c + S(3)
+    for i in range(8):
+        a = np.pi / 4 * i
+        d.line([c, cy, c + np.cos(a) * S(14), cy + np.sin(a) * S(14)], fill=255, width=S(1.4))
+    d.ellipse([c - S(3), cy - S(3), c + S(3), cy + S(3)], fill=255)
+    d.polygon([(c, c - S(11)), (c - S(5), c - S(19)), (c + S(5), c - S(19))], fill=255)  # Zeiger
+    return m
+
+
+def icon_race(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.line([(c - S(12), c - S(17)), (c - S(12), c + S(18))], fill=255, width=S(2.5))  # Stange
+    for r in range(3):
+        for k in range(4):
+            x, y = c - S(11) + k * S(6.5), c - S(17) + r * S(6.5)
+            box = [x, y, x + S(6.5), y + S(6.5)]
+            if (r + k) % 2 == 0:
+                d.rectangle(box, fill=255)
+    d.rectangle([c - S(11), c - S(17), c + S(15), c + S(2.5)], outline=255, width=S(1.2))
+    for k in range(3):  # Tempostriche
+        y = c + S(8) + k * S(4)
+        d.line([(c - S(4) + k * S(3), y), (c + S(16), y)], fill=255, width=S(1.5))
+    return m
+
+
+def icon_poker(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.rounded_rectangle([c - S(13), c - S(18), c + S(13), c + S(18)], radius=S(4), outline=255, width=S(2))
+    crown = [(c - S(8), c + S(4)), (c - S(9), c - S(7)), (c - S(4), c - S(2)), (c, c - S(10)), (c + S(4), c - S(2)),
+             (c + S(9), c - S(7)), (c + S(8), c + S(4))]
+    d.line(crown + [crown[0]], fill=255, width=S(2), joint="curve")
+    d.line([(c - S(8), c + S(8)), (c + S(8), c + S(8))], fill=255, width=S(2))
+    return m
+
+
+def icon_baccarat(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.rounded_rectangle([c - S(17), c - S(14), c + S(1), c + S(12)], radius=S(3), outline=255, width=S(2))
+    d.rounded_rectangle([c - S(4), c - S(11), c + S(17), c + S(16)], radius=S(3), fill=0)
+    d.rounded_rectangle([c - S(4), c - S(11), c + S(17), c + S(16)], radius=S(3), outline=255, width=S(2))
+    d.text((c + S(6.5), c + S(3)), "9", font=font(17), fill=255, anchor="mm")
+    return m
+
+
+def icon_war(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    for sgn in (1, -1):  # zwei gekreuzte Schwerter
+        d.line([(c - sgn * S(15), c - S(15)), (c + sgn * S(10), c + S(10))], fill=255, width=S(2.5))
+        hx, hy = c + sgn * S(8), c + S(8)
+        d.line([(hx - S(4), hy + sgn * S(4) * 0 + S(4)), (hx + S(4), hy - S(4))] if sgn > 0 else
+               [(hx - S(4), hy - S(4)), (hx + S(4), hy + S(4))], fill=255, width=S(2.5))
+        d.line([(c + sgn * S(10), c + S(10)), (c + sgn * S(15), c + S(15))], fill=255, width=S(3.5))
+    return m
+
+
+def icon_cups(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    for k in (-1, 0, 1):
+        x = c + k * S(13)
+        top = c - S(9) if k else c - S(15)  # mittlerer Becher angehoben
+        d.polygon([(x - S(3.5), top), (x + S(3.5), top), (x + S(6), top + S(15)), (x - S(6), top + S(15))],
+                  outline=255, width=S(2))
+    d.ellipse([c - S(3.5), c + S(4), c + S(3.5), c + S(11)], fill=255)  # Kugel unter dem mittleren
+    d.line([(c - S(19), c + S(14)), (c + S(19), c + S(14))], fill=255, width=S(1.5))
+    return m
+
+
+def icon_sicbo(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    die(d, c, c - S(9), 8, 3)
+    die(d, c - S(9.5), c + S(8.5), 8, 5)
+    die(d, c + S(9.5), c + S(8.5), 8, 2)
+    return m
+
+
+def icon_seven(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    die(d, c - S(8), c - S(6), 10, 3, 2.2)
+    die(d, c + S(8), c + S(7), 10, 4, 2.2)
+    return m
+
+
+def icon_rps(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    for sgn in (1, -1):  # Schere: zwei Griffe, zwei Klingen
+        x = c + sgn * S(8)
+        d.ellipse([x - S(5), c + S(6), x + S(5), c + S(16)], outline=255, width=S(2))
+        d.line([(x - sgn * S(2), c + S(7)), (c - sgn * S(10), c - S(17))], fill=255, width=S(2.5))
+    d.ellipse([c - S(2), c - S(4), c + S(2), c], fill=255)
+    return m
+
+
+def icon_penalty(n):
+    m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2)
+    d.line([(c - S(18), c + S(4)), (c - S(18), c - S(14)), (c + S(18), c - S(14)), (c + S(18), c + S(4))],
+           fill=255, width=S(2.5), joint="curve")
+    for k in range(1, 6):  # Netz
+        x = c - S(18) + k * S(6)
+        d.line([(x, c - S(14)), (x, c + S(4))], fill=255, width=S(0.8))
+    for k in range(1, 3):
+        y = c - S(14) + k * S(6)
+        d.line([(c - S(18), y), (c + S(18), y)], fill=255, width=S(0.8))
+    d.ellipse([c - S(5), c + S(8), c + S(5), c + S(18)], fill=255)
+    return m
+
+
 def icon_chip(n):
     m = canvas(n); d = ImageDraw.Draw(m); c = S(n / 2); r = S(n / 2 - 7)
     d.ellipse([c - r, c - r, c + r, c + r], outline=255, width=S(2))
@@ -543,10 +730,17 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     (HERE / "preview").mkdir(exist_ok=True)
     images = []
-    icons = [("img_roulette", icon_roulette, PINK), ("img_slots", icon_slots, CYAN), ("img_blackjack", icon_blackjack, PINK),
-             ("img_mines", icon_mines, CYAN), ("img_crash", icon_crash, PINK), ("img_hilo", icon_hilo, CYAN),
-             ("img_plinko", icon_plinko, PINK), ("img_dice", icon_dice, CYAN)]
-    for name, fn, color in icons:
+    # Reihenfolge wie ui::GAMES; Farbe im Schachbrett der 4 Spalten (muss zu den Kacheln passen)
+    icons = [("img_roulette", icon_roulette), ("img_slots", icon_slots), ("img_blackjack", icon_blackjack),
+             ("img_mines", icon_mines), ("img_crash", icon_crash), ("img_hilo", icon_hilo),
+             ("img_plinko", icon_plinko), ("img_dice", icon_dice), ("img_coin", icon_coin),
+             ("img_limbo", icon_limbo), ("img_tower", icon_tower), ("img_balloon", icon_balloon),
+             ("img_keno", icon_keno), ("img_scratch", icon_scratch), ("img_wheel_icon", icon_wheel_icon),
+             ("img_race", icon_race), ("img_poker", icon_poker), ("img_baccarat", icon_baccarat),
+             ("img_war", icon_war), ("img_cups", icon_cups), ("img_sicbo", icon_sicbo),
+             ("img_seven", icon_seven), ("img_rps", icon_rps), ("img_penalty", icon_penalty)]
+    for i, (name, fn) in enumerate(icons):
+        color = PINK if (i // 4 + i % 4) % 2 == 0 else CYAN
         images.append(write_image(name, tile_icon(neon(fn(56), color))))
     images.append(write_image("img_chip", neon(icon_chip(28), CYAN, glow=0.6)))
     images.append(write_image("img_back", neon(icon_back(28), WHITE, glow=0.35, core_white=0.2)))

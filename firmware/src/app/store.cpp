@@ -1,11 +1,14 @@
 #include "store.h"
 
+#include <Arduino.h>
 #include <Preferences.h>
+#include <nvs_flash.h>
 #include <stdio.h>
 #include <string.h>
 
 namespace {
-// Im Flash: m<i> Karte und Name, b<i> Kontostand, s<i> Statistik. Der alte Gast-Stand "bal" wird uebernommen.
+// Im Flash, eigener NVS-Bereich "konten" (partitions.csv): m<i> Karte und Name, b<i> Kontostand, s<i> Statistik,
+// dazu die Einstellungen. Beim ersten Start wird alles aus dem kleinen Standard-NVS uebernommen.
 constexpr uint8_t STATS_VERSION = 1;
 
 struct Meta {
@@ -40,7 +43,7 @@ void saveBalance(int i) {
 }
 
 void saveStats(int i) {
-  uint8_t buf[1 + sizeof(store::Stats)];
+  static uint8_t buf[1 + sizeof(store::Stats)];
   buf[0] = STATS_VERSION;
   memcpy(buf + 1, &accounts[i].stats, sizeof(store::Stats));
   char k[6];
@@ -64,10 +67,48 @@ void load(int i) {
   if (prefs.isKey(k)) a.balance = prefs.getULong(k, store::START_BALANCE);
   else a.balance = i == 0 ? prefs.getULong("bal", store::START_BALANCE) : cfg.startBalance;
   key(k, 's', i);
-  uint8_t buf[1 + sizeof(store::Stats)];
-  if (prefs.getBytes(k, buf, sizeof buf) == sizeof buf && buf[0] == STATS_VERSION)
-    memcpy(&a.stats, buf + 1, sizeof(store::Stats));
+  // Neue Spiele kommen hinten an GameStats dran: ein kuerzerer Block von frueher passt also vorne hinein
+  static uint8_t buf[1 + sizeof(store::Stats)];
+  size_t got = prefs.getBytesLength(k);
+  if (got > 1 && got <= sizeof buf && prefs.getBytes(k, buf, got) == got && buf[0] == STATS_VERSION)
+    memcpy(&a.stats, buf + 1, got - 1);
   if (a.stats.peakBalance < a.balance) a.stats.peakBalance = a.balance;
+}
+
+// Eigenen Bereich einrichten; war dort vorher etwas anderes (SPIFFS), wird er einmal geleert
+bool openPartition() {
+  esp_err_t e = nvs_flash_init_partition("konten");
+  if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+    nvs_flash_erase_partition("konten");
+    e = nvs_flash_init_partition("konten");
+  }
+  return e == ESP_OK;
+}
+
+// Alles aus dem alten Ort (Standard-NVS, Namensraum "casino") in den neuen Bereich kopieren
+void migrate() {
+  Preferences old;
+  if (!old.begin("casino", true)) return;
+  for (const char* k : {"bal", "rbonus", "start"})
+    if (old.isKey(k)) prefs.putULong(k, old.getULong(k, 0));
+  for (const char* k : {"music", "web"})
+    if (old.isKey(k)) prefs.putBool(k, old.getBool(k, false));
+  for (const char* k : {"mvol", "fxvol"})
+    if (old.isKey(k)) prefs.putUChar(k, old.getUChar(k, 0));
+  if (old.isKey("rtaps")) prefs.putUShort("rtaps", old.getUShort("rtaps", 250));
+  static uint8_t buf[1 + sizeof(store::Stats)];
+  for (int i = 0; i < store::MAX_ACCOUNTS; i++) {
+    char k[6];
+    key(k, 'b', i);
+    if (old.isKey(k)) prefs.putULong(k, old.getULong(k, 0));
+    for (char kind : {'m', 's'}) {
+      key(k, kind, i);
+      size_t n = old.getBytesLength(k);
+      if (n && n <= sizeof buf && old.getBytes(k, buf, n) == n) prefs.putBytes(k, buf, n);
+    }
+  }
+  old.end();
+  Serial.println("Konten in den eigenen Speicherbereich uebernommen");
 }
 
 void erase(int i) {
@@ -82,7 +123,14 @@ void erase(int i) {
 namespace store {
 
 void begin() {
-  prefs.begin("casino", false);
+  if (openPartition() && prefs.begin("casino", false, "konten")) {
+    if (!prefs.isKey("init")) {
+      migrate();
+      prefs.putBool("init", true);
+    }
+  } else {
+    prefs.begin("casino", false);  // ohne eigenen Bereich (alte Partitionstabelle): wie bisher
+  }
   cfg.music = prefs.getBool("music", cfg.music);
   cfg.musicVol = prefs.getUChar("mvol", cfg.musicVol);
   cfg.fxVol = prefs.getUChar("fxvol", cfg.fxVol);

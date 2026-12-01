@@ -120,9 +120,19 @@ static void edgeWalk(lv_obj_t* o, int margin) {
       uint32_t c = lv_obj_get_event_dsc(o, i)->filter & ~LV_EVENT_PREPROCESS;
       if (c == LV_EVENT_CLICKED || c == LV_EVENT_PRESSED || c == LV_EVENT_VALUE_CHANGED) tappable = true;
     }
+  // nur der sichtbare Teil zaehlt: an jedem Elternteil abschneiden (Scrollbereiche)
+  lv_area_t a;
+  lv_obj_get_coords(o, &a);
+  for (lv_obj_t* p = lv_obj_get_parent(o); p && tappable; p = lv_obj_get_parent(p)) {
+    lv_area_t pa;
+    lv_obj_get_coords(p, &pa);
+    a.x1 = a.x1 > pa.x1 ? a.x1 : pa.x1;
+    a.y1 = a.y1 > pa.y1 ? a.y1 : pa.y1;
+    a.x2 = a.x2 < pa.x2 ? a.x2 : pa.x2;
+    a.y2 = a.y2 < pa.y2 ? a.y2 : pa.y2;
+    tappable = a.x1 <= a.x2 && a.y1 <= a.y2;
+  }
   if (tappable) {
-    lv_area_t a;
-    lv_obj_get_coords(o, &a);
     // Kopfzeile: oben geht es nicht anders, da zaehlt nur der Abstand links und rechts
     int d = a.x1;
     if (W - 1 - a.x2 < d) d = W - 1 - a.x2;

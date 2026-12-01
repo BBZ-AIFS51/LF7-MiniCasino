@@ -44,6 +44,11 @@ void simCommand(const std::string& cmd, std::istringstream& in) {
     int v;
     in >> v;
     simWeb = v;
+  } else if (cmd == "game") {  // game 12: Spiel direkt oeffnen, nur von der Startseite aus
+    int id;
+    in >> id;
+    if (ui::busy()) printf("FEHLER: noch im Spiel, game %d ausgelassen\n", id);
+    else ui::showGame(id);
   } else if (cmd == "poll") {
     ui::poll();
   } else {

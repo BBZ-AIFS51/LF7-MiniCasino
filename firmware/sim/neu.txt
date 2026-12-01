@@ -1,0 +1,168 @@
+# Die 16 neuen Spiele: oeffnen, Bild, Randpruefung, Hauptknopf, nochmal Bild, zurueck
+tap 160 120
+wait 600
+shot 00_home.ppm
+swipe 160 200 160 60
+wait 800
+shot 00_home_gescrollt.ppm
+edges 12
+echo Muenzwurf
+game 8
+wait 700
+shot 08_Muenzwurf.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 08_Muenzwurf_b.ppm
+tap 35 18
+wait 700
+echo Limbo
+game 9
+wait 700
+shot 09_Limbo.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 09_Limbo_b.ppm
+tap 35 18
+wait 700
+echo Turm
+game 10
+wait 700
+shot 10_Turm.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 10_Turm_b.ppm
+tap 35 18
+wait 700
+echo Ballon
+game 11
+wait 700
+shot 11_Ballon.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 11_Ballon_b.ppm
+tap 35 18
+wait 700
+echo Keno
+game 12
+wait 700
+shot 12_Keno.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 12_Keno_b.ppm
+tap 35 18
+wait 700
+echo Rubbellos
+game 13
+wait 700
+shot 13_Rubbellos.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 13_Rubbellos_b.ppm
+tap 35 18
+wait 700
+echo Gluecksrad
+game 14
+wait 700
+shot 14_Gluecksrad.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 14_Gluecksrad_b.ppm
+tap 35 18
+wait 700
+echo Rennen
+game 15
+wait 700
+shot 15_Rennen.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 15_Rennen_b.ppm
+tap 35 18
+wait 700
+echo Poker
+game 16
+wait 700
+shot 16_Poker.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 16_Poker_b.ppm
+tap 35 18
+wait 700
+echo Baccarat
+game 17
+wait 700
+shot 17_Baccarat.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 17_Baccarat_b.ppm
+tap 35 18
+wait 700
+echo Krieg
+game 18
+wait 700
+shot 18_Krieg.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 18_Krieg_b.ppm
+tap 35 18
+wait 700
+echo Huetchen
+game 19
+wait 700
+shot 19_Huetchen.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 19_Huetchen_b.ppm
+tap 35 18
+wait 700
+echo SicBo
+game 20
+wait 700
+shot 20_SicBo.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 20_SicBo_b.ppm
+tap 35 18
+wait 700
+echo Sieben
+game 21
+wait 700
+shot 21_Sieben.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 21_Sieben_b.ppm
+tap 35 18
+wait 700
+echo Schnick
+game 22
+wait 700
+shot 22_Schnick.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 22_Schnick_b.ppm
+tap 35 18
+wait 700
+echo Elfmeter
+game 23
+wait 700
+shot 23_Elfmeter.ppm
+edges 12
+tap 226 206
+wait 3500
+shot 23_Elfmeter_b.ppm
+tap 35 18
+wait 700

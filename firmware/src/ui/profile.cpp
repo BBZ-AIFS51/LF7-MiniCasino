@@ -122,7 +122,7 @@ void cell(int row, int x, const char* text, uint32_t color, bool right, int w) {
   lv_obj_t* l = label(ps.body, text, row ? &font_text12 : &font_text10, color);
   lv_obj_set_width(l, w);
   lv_obj_set_style_text_align(l, right ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0);
-  lv_obj_set_pos(l, x, row ? 10 + (row - 1) * 12 : 0);
+  lv_obj_set_pos(l, x, row ? 13 + (row - 1) * 15 : 0);
 }
 
 void showPerGame() {
@@ -130,7 +130,7 @@ void showPerGame() {
   cell(0, 0, "Spiel", MUTED, false, 90);
   cell(0, 90, "Runden", MUTED, true, 60);
   cell(0, 150, "Siege", MUTED, true, 50);
-  cell(0, 200, "Bester Gewinn", MUTED, true, 96);
+  cell(0, 200, "Bester Gewinn", MUTED, true, 90);
   for (int g = 0; g < GAME_COUNT && g < store::GAMES; g++) {
     const store::GameStats& gs = s.game[g];
     char a[24], b[24];
@@ -141,7 +141,7 @@ void showPerGame() {
     cell(g + 1, 150, gs.rounds ? a : "–", MUTED, true, 50);
     big(b, sizeof b, gs.bestWin);
     snprintf(a, sizeof a, "+%s", b);
-    cell(g + 1, 200, gs.bestWin ? a : "–", gs.bestWin ? GREEN : MUTED, true, 96);
+    cell(g + 1, 200, gs.bestWin ? a : "–", gs.bestWin ? GREEN : MUTED, true, 90);
   }
 }
 
@@ -212,6 +212,10 @@ void showTab(uint8_t t) {
     lv_obj_set_style_text_color(lv_obj_get_child(ps.tabs[i], 0), col(on ? TEXT : MUTED), 0);
   }
   lv_obj_clean(ps.body);
+  lv_obj_scroll_to_y(ps.body, 0, LV_ANIM_OFF);
+  // nur die Spiele-Liste ist laenger als der Platz
+  if (t == PER_GAME) lv_obj_add_flag(ps.body, LV_OBJ_FLAG_SCROLLABLE);
+  else lv_obj_remove_flag(ps.body, LV_OBJ_FLAG_SCROLLABLE);
   switch (t) {
     case TOTAL: showTotal(); break;
     case RECORDS: showRecords(); break;
@@ -291,7 +295,10 @@ void showProfile() {
   lv_obj_set_pos(ps.body, SAFE, BODY_Y);
   lv_obj_set_size(ps.body, 320 - 2 * SAFE, BODY_H);
   lv_obj_remove_flag(ps.body, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_remove_flag(ps.body, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_scroll_dir(ps.body, LV_DIR_VER);
+  lv_obj_set_style_width(ps.body, 3, LV_PART_SCROLLBAR);
+  lv_obj_set_style_bg_color(ps.body, col(CYAN), LV_PART_SCROLLBAR);
+  lv_obj_set_style_bg_opa(ps.body, LV_OPA_60, LV_PART_SCROLLBAR);
   showTab(ps.tab);
   lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_MOVE_LEFT, 240, 0, true);
 }

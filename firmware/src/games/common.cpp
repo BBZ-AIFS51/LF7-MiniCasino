@@ -378,6 +378,16 @@ lv_obj_t* textButton(lv_obj_t* parent, uint32_t accent, int w, int h, const char
   return b;
 }
 
+void settle(GameId game, uint32_t stake, uint32_t payout, lv_obj_t* balanceLabel) {
+  if (payout) store::setBalance(store::balance() + payout);
+  store::roundDone(game, stake, payout);
+  if (balanceLabel) updateBalance(balanceLabel);
+  if (payout >= stake * 10 && payout) sound::play(sound::BigWin);
+  else if (payout > stake) sound::play(sound::Win);
+  else if (payout == stake && payout) sound::play(sound::Chip);
+  else sound::play(sound::Lose);
+}
+
 void backToHome(lv_event_t*) {
   sound::play(sound::Click);
   ui::showHome(LV_SCR_LOAD_ANIM_MOVE_RIGHT);

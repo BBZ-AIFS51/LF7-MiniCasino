@@ -8,7 +8,7 @@ namespace store {
 constexpr uint32_t START_BALANCE = 1000;
 constexpr uint32_t MIN_STAKE = 10;  // kleinster Einsatz; wer weniger hat, ist pleite
 constexpr int MAX_ACCOUNTS = 24;    // Gast + 23 Karten
-constexpr int GAMES = 8;            // so viele Spiele zaehlt die Statistik (ui::GAME_COUNT)
+constexpr int GAMES = 24;           // so viele Spiele zaehlt die Statistik (ui::GAME_COUNT)
 constexpr int NAME_LEN = 16;        // mit Nullbyte
 constexpr int UID_MAX = 10;
 
