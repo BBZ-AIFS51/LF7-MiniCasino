@@ -79,6 +79,7 @@ void begin() {
     return;
   }
   esp_now_register_recv_cb(onRecv);
+  nfc::stopSearching();  // sonst fragt es alle 5 s ins Leere und schreibt Fehler ins Protokoll
   on = true;
   Serial.printf("Funk: warte auf Kartenleser (ESP-NOW, Kanal %u)\n", CHANNEL);
 }

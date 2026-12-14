@@ -24,6 +24,7 @@ uint32_t since = 0, lastCheck = 0, lastFind = 0;
 uint8_t lastUid[nfc::UID_MAX];
 uint8_t lastLen = 0, misses = MISSES_GONE;
 bool present = false;
+bool searching = true;  // ohne Leser alle 5 s nachsehen, ob doch einer angesteckt wurde
 
 // Rahmen: 00 00 FF LEN LCS D4 CMD DATA.. DCS 00
 bool send(uint8_t cmd, const uint8_t* data, uint8_t n) {
@@ -135,12 +136,14 @@ void begin() {
 
 bool ready() { return found; }
 
+void stopSearching() { searching = false; }
+
 bool poll(uint8_t* uid, uint8_t& len) {
   uint32_t now = millis();
   switch (state) {
     case OFF:
       // Leser spaeter eingesteckt? Ab und zu nachsehen.
-      if (now - lastFind > RETRY_FIND_MS) {
+      if (searching && now - lastFind > RETRY_FIND_MS) {
         lastFind = now;
         found = configure();
         if (found) state = IDLE;

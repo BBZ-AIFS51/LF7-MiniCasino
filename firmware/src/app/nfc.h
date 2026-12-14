@@ -10,4 +10,6 @@ void begin();  // Leser suchen und einstellen (nach hal::begin, der I2C-Bus laeu
 bool ready();  // Leser gefunden
 // In loop() aufrufen. Liefert true, sobald eine Karte neu aufgelegt wird (liegen lassen zaehlt nur einmal).
 bool poll(uint8_t* uid, uint8_t& len);
+// Nicht mehr am eigenen Bus nach einem Leser suchen (der Funk-Kartenleser uebernimmt)
+void stopSearching();
 }  // namespace nfc
