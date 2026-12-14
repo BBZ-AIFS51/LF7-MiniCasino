@@ -22,13 +22,17 @@ constexpr uint32_t HELLO_MS = 2000;
 const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 volatile bool acked = false;
+volatile uint32_t ackedSeq = 0;  // jede Karte kommt dreimal an, also auch drei Quittungen: nur die erste zaehlt
 uint32_t seq = 0, lastHello = 0, ledOff = 0, lastStatus = 0;
 
 void onRecv(const esp_now_recv_info_t*, const uint8_t* data, int n) {
   if (n != (int)sizeof(funk::Packet)) return;
   funk::Packet p;
   memcpy(&p, data, sizeof p);
-  if (p.magic == funk::MAGIC && p.kind == funk::KIND_ACK && p.seq == seq) acked = true;
+  if (p.magic == funk::MAGIC && p.kind == funk::KIND_ACK && p.seq == seq && ackedSeq != seq) {
+    ackedSeq = seq;
+    acked = true;
+  }
 }
 
 void send(uint8_t kind, const uint8_t* uid, uint8_t len) {

@@ -14,7 +14,7 @@ constexpr uint8_t ADDR = i2c_addr::NFC;
 constexpr uint8_t CMD_FIRMWARE = 0x02, CMD_SAM = 0x14, CMD_RFCONFIG = 0x32, CMD_LIST = 0x4A;
 constexpr uint32_t POLL_MS = 180;      // so oft wird nach einer Karte gesucht
 constexpr uint32_t ACK_TIMEOUT = 60, RESP_TIMEOUT = 400;
-constexpr uint8_t MISSES_GONE = 2;     // so oft keine Karte, dann gilt sie als abgenommen
+constexpr uint8_t MISSES_GONE = 5;     // so oft (etwa 1 s) keine Karte, dann gilt sie als abgenommen
 constexpr uint32_t RETRY_FIND_MS = 5000;
 
 enum State : uint8_t { OFF, IDLE, WAIT_ACK, WAIT_RESP };
@@ -24,6 +24,7 @@ uint32_t since = 0, lastCheck = 0, lastFind = 0;
 uint8_t lastUid[nfc::UID_MAX];
 uint8_t lastLen = 0, misses = MISSES_GONE;
 bool present = false;
+bool sawCurrentLast = false;  // die letzte Abfrage hat die zuletzt gemeldete Karte gesehen
 bool searching = true;  // ohne Leser alle 5 s nachsehen, ob doch einer angesteckt wurde
 
 // Rahmen: 00 00 FF LEN LCS D4 CMD DATA.. DCS 00
@@ -189,16 +190,27 @@ bool poll(uint8_t* uid, uint8_t& len) {
       // d: NbTg, Tg, SENS_RES(2), SEL_RES, NFCIDLength, NFCID...
       if (n >= 6 && d[0] >= 1 && d[5] > 0 && d[5] <= UID_MAX && n >= 6 + d[5]) {
         uint8_t l = d[5];
-        bool same = present && l == lastLen && !memcmp(lastUid, d + 6, l);
         misses = 0;
+        bool current = present && l == lastLen && !memcmp(lastUid, d + 6, l);
+        if (current) {  // liegt noch: zaehlt erst wieder, wenn sie etwa 1 s weg war
+          sawCurrentLast = true;
+          return false;
+        }
+        // Eine andere Karte zaehlt sofort, nur nicht direkt im Wechsel mit der alten: liegen zwei Karten
+        // zugleich im Feld, meldet der Leser sie abwechselnd, und das Konto wuerde hin und her springen.
+        if (present && sawCurrentLast) {
+          sawCurrentLast = false;
+          return false;
+        }
+        sawCurrentLast = true;
         present = true;
-        if (same) return false;
         memcpy(lastUid, d + 6, l);
         lastLen = l;
         memcpy(uid, d + 6, l);
         len = l;
         return true;
       }
+      if (n >= 1) sawCurrentLast = false;
       if (n >= 1 && misses < MISSES_GONE && ++misses >= MISSES_GONE) present = false;
       return false;
     }
