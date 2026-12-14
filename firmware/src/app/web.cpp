@@ -11,6 +11,7 @@
 #include <esp_random.h>
 
 #include "../ui/ui.h"
+#include "funk.h"
 #include "nfc.h"
 #include "store.h"
 #include "web_page.h"
@@ -64,7 +65,7 @@ void handleState() {
   o += "\"busy\":";
   o += ui::busy() ? "true," : "false,";
   o += "\"nfc\":";
-  o += nfc::ready() ? "true," : "false,";
+  o += funk::cardReader() ? "true," : "false,";
   o += "\"settings\":{";
   jsonNum(o, "start", cfg.startBalance);
   jsonNum(o, "taps", cfg.refillTaps);
@@ -198,8 +199,9 @@ void handleOther() {
 
 void start() {
   loadCredentials();
-  WiFi.mode(WIFI_AP);
+  WiFi.mode(funk::active() ? WIFI_AP_STA : WIFI_AP);  // mit Funk-Kartenleser bleibt dessen Empfang an
   WiFi.softAP(ssidBuf, passBuf, 6, 0, 4);
+  funk::wifiChanged();
   delay(100);
   dns.start(53, "*", WiFi.softAPIP());
   server.on("/", HTTP_GET, handlePage);
@@ -216,7 +218,8 @@ void stop() {
   server.stop();
   dns.stop();
   WiFi.softAPdisconnect(true);
-  WiFi.mode(WIFI_OFF);
+  WiFi.mode(funk::active() ? WIFI_STA : WIFI_OFF);  // der Kartenleser funkt weiter
+  funk::wifiChanged();
   running = false;
   Serial.println("Web-Admin aus");
 }

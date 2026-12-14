@@ -40,6 +40,30 @@ Wer pleite ist, tippt 250-mal auf den Kreis und bekommt 1.000 Chips (beides im W
 
 ## Konten mit NFC (Multi Edition)
 
+Den Kartenleser (PN532 V3) gibt es auf zwei Wegen: als eigenes Gerät per Funk oder direkt am Display. Das Casino merkt selbst, was da ist.
+
+### Kartenleser per Funk (ohne Löten)
+
+Ein zweiter ESP32-S3 ohne Display, zum Beispiel der aus dem Freenove-Kit, trägt den PN532 und funkt jede Karte per **ESP-NOW** ans Casino. Das ist eine direkte Verbindung von Chip zu Chip, ohne Router und ohne Schul-WLAN, fest auf Kanal 6. Der Web-Admin kann gleichzeitig laufen.
+
+![Kartenleser per Funk](docs/kartenleser.png)
+
+| PN532 | zweiter ESP32-S3 |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| SDA | GPIO 4 |
+| SCL | GPIO 5 |
+
+1. DIP-Schalter am PN532: 1 an, 2 aus (I2C).
+2. Leser-Firmware aufspielen: `pio run -e leser -t upload`. Sind beide Boards gleichzeitig angesteckt, den Port mit `--upload-port COMx` angeben.
+3. Casino-Firmware wie gewohnt: `pio run -t upload`. Findet das Casino am Board keinen Leser, hört es auf den Funk.
+4. Beide brauchen Strom (zwei USB-Anschlüsse). Die LED an GPIO 2 des Lesers blinkt bei jeder Karte und leuchtet 1 s, wenn das Casino sie bestätigt hat. Blinkt sie alle 5 s kurz, findet der Leser den PN532 nicht.
+
+Im Profil steht „Karte auflegen zum Anmelden“, sobald der Leser sich meldet (er sendet alle 2 s ein Lebenszeichen). Die Zeichnung erzeugt `tools/make_reader_guide.py`.
+
+### Kartenleser direkt am Display
+
 Leser: **PN532 V3**, an die I2C-Buchse des Displays (1,25 mm, 4 Pins).
 
 ![NFC-Leser anschließen](docs/nfc_anschluss.png)

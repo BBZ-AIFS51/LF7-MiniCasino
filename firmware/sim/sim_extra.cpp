@@ -5,6 +5,7 @@
 #include <sstream>
 #include <string>
 
+#include "../src/app/funk.h"
 #include "../src/app/nfc.h"
 #include "../src/app/web.h"
 #include "../src/ui/ui.h"
@@ -16,6 +17,15 @@ void begin() {}
 bool ready() { return simNfc; }
 bool poll(uint8_t*, uint8_t&) { return false; }
 }  // namespace nfc
+
+namespace funk {
+void begin() {}
+bool active() { return simNfc; }
+bool connected() { return simNfc; }
+bool cardReader() { return simNfc; }
+bool poll(uint8_t*, uint8_t&) { return false; }
+void wifiChanged() {}
+}  // namespace funk
 
 namespace web {
 void begin() {}

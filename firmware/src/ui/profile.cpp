@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../app/nfc.h"
+#include "../app/funk.h"
 #include "../app/sound.h"
 #include "../app/store.h"
 #include "../games/common.h"
@@ -151,7 +151,7 @@ void showBoard() {
     if (store::exists(i)) order[n++] = i;
   if (n < 2) {
     lv_obj_t* l = label(ps.body,
-                        nfc::ready() ? "Noch niemand mit Karte dabei. Karte auflegen, dann gibt es eine Bestenliste."
+                        funk::cardReader() ? "Noch niemand mit Karte dabei. Karte auflegen, dann gibt es eine Bestenliste."
                                      : "Mit NFC-Karten bekommt jeder sein eigenes Konto. Dann gibt es hier eine Bestenliste.",
                         &font_text12, MUTED);
     lv_obj_set_width(l, 296);
@@ -268,7 +268,7 @@ void showProfile() {
     store::uidText(me, uid, sizeof uid);
     snprintf(info, sizeof info, "Karte %s", uid);
   } else {
-    snprintf(info, sizeof info, nfc::ready() ? "Gast. Karte auflegen zum Anmelden" : "Gast, ohne Karte");
+    snprintf(info, sizeof info, funk::cardReader() ? "Gast. Karte auflegen zum Anmelden" : "Gast, ohne Karte");
   }
   lv_obj_set_pos(label(scr, info, &font_text10, MUTED), 56, 66);
 

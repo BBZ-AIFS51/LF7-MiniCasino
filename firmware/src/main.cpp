@@ -2,6 +2,7 @@
 #include <Arduino.h>
 
 #include "app/hal.h"
+#include "app/funk.h"
 #include "app/nfc.h"
 #include "app/sound.h"
 #include "app/store.h"
@@ -16,12 +17,13 @@ void setup() {
   sound::begin();
   ui::begin();
   web::begin();
+  funk::begin();  // ohne Leser am Board: auf den Funk-Kartenleser hoeren
 }
 
 void loop() {
   hal::loop();
   uint8_t uid[nfc::UID_MAX], len = 0;
-  if (nfc::poll(uid, len)) ui::cardTapped(uid, len);
+  if (nfc::poll(uid, len) || funk::poll(uid, len)) ui::cardTapped(uid, len);
   web::loop();
   ui::poll();
 }
