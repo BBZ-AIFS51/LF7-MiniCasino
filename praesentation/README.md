@@ -1,6 +1,16 @@
 # präsentation
 
-10 minuten lf7-vortrag zum mini casino, felix und nikita. zwei versionen, gleicher inhalt, 16 folien.
+10 minuten lf7-vorträge zum mini casino, felix und nikita.
+
+## v12 (esp32-s3)
+
+| datei | was |
+|---|---|
+| `MiniCasino_v12_Praesentation.pptx` | 15 folien zu entwicklung und problemlösung, schlicht, ohne animationen, sprechernotizen mit sprecher und zeit pro folie. bilder aus dem pc-simulator (`firmware/sim`) |
+
+## v11 (arduino uno)
+
+zwei versionen, gleicher inhalt, 16 folien.
 
 | datei | was |
 |---|---|

@@ -5,3 +5,6 @@ simulation/wokwi/
 
 # PC-Simulator
 firmware/sim/.build/
+
+# Sperrdateien von Office, solange eine Datei offen ist
+~$*
