@@ -30,7 +30,7 @@ void flushCb(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
 }
 
 // Tippen ueber USB ("t x y"), damit Screenshots aller Bildschirme ohne Finger gehen. "k 5" setzt das Konto,
-// "c 04A1B2C3" tut so, als laege diese Karte auf dem NFC-Leser.
+// "c 04A1B2C3" tut so, als laege diese Karte auf dem NFC-Leser, "loeschen" entfernt alle Kartenkonten.
 int16_t fakeX = 0, fakeY = 0;
 uint32_t fakeUntil = 0;
 char cmd[24];
@@ -41,6 +41,7 @@ struct Tap { int16_t rx, ry, x, y; };
 Tap taps[12];
 uint8_t tapCount = 0;
 bool wasDown = false;
+uint32_t lastTouchAt = 0;
 
 // Im Gehaeuse reicht der Finger nicht ganz bis an den Rand, und der Touch meldet dort ungenau.
 // Die aeusseren EDGE px werden deshalb auf die Haelfte gestaucht: ein Tipper ganz am Rand landet
@@ -58,7 +59,9 @@ void touchCb(lv_indev_t*, lv_indev_data_t* data) {
     data->point.x = fakeX;
     data->point.y = fakeY;
     data->state = LV_INDEV_STATE_PRESSED;
+    lastTouchAt = millis();
   } else if (touch.read(x, y)) {
+    lastTouchAt = millis();
     data->point.x = pullIn(x, W - 1);
     data->point.y = pullIn(y, H - 1);
     data->state = LV_INDEV_STATE_PRESSED;
@@ -179,6 +182,11 @@ void loop() {
         store::setBalance(k);
         store::touch();
         Serial.printf("Konto %lu\n", k);
+      } else if (!strcmp(cmd, "loeschen")) {  // alle Kartenkonten loeschen, der Gast bleibt
+        int n = 0;
+        for (int i = 1; i < store::MAX_ACCOUNTS; i++) n += store::remove(i);
+        store::select(0);
+        Serial.printf("%d Konten geloescht, es spielt der Gast\n", n);
       } else if (cmdLen > 2 && cmd[0] == 'c' && cmd[1] == ' ') {  // Karte vortaeuschen: "c 04A1B2C3"
         uint8_t uid[10], n = 0;
         for (const char* q = cmd + 2; q[0] && q[1] && n < sizeof uid; q += 2) {
@@ -196,6 +204,9 @@ void loop() {
 }
 
 void setBacklight(uint8_t level) { lcd.setBrightness(level); }
+
+uint32_t lastTouch() { return lastTouchAt; }
+void touched() { lastTouchAt = millis(); }
 
 void flipRotation() {
   uint8_t rot = lcd.getRotation() == 1 ? 3 : 1;

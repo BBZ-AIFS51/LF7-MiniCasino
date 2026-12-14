@@ -306,6 +306,33 @@ void uidText(const Account& a, char* out, size_t n) {
   for (uint8_t k = 0; k < a.uidLen && o + 3 < n; k++) o += snprintf(out + o, n - o, k ? ":%02X" : "%02X", a.uid[k]);
 }
 
+void factoryReset() {
+  bool web = cfg.web;
+  prefs.clear();
+  prefs.putBool("init", true);  // sonst holt der naechste Start die alten Daten aus dem Standard-NVS zurueck
+  Preferences old;
+  if (old.begin("casino", false)) {  // und dort auch aufraeumen
+    old.clear();
+    old.end();
+  }
+  for (int i = 0; i < MAX_ACCOUNTS; i++) {
+    accounts[i] = Account{};
+    used[i] = i == 0;
+  }
+  cfg = Settings{};
+  cfg.web = web;
+  strcpy(accounts[0].name, "Gast");
+  accounts[0].balance = cfg.startBalance;
+  accounts[0].stats.peakBalance = accounts[0].balance;
+  saveMeta(0);
+  saveBalance(0);
+  saveStats(0);
+  saveSettings();
+  cur = 0;
+  rev++;
+  Serial.println("Alles zurueckgesetzt");
+}
+
 uint32_t revision() { return rev; }
 void touch() { rev++; }
 

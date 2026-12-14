@@ -111,6 +111,11 @@ void onBack(lv_event_t*) {
   ui::showHome(LV_SCR_LOAD_ANIM_MOVE_RIGHT);
 }
 
+void onRefresh(lv_event_t*) {
+  sound::play(sound::Click);
+  ui::refreshScreen();
+}
+
 // ---------- Web-Admin ----------
 
 void webRefresh() {
@@ -233,9 +238,11 @@ void show() {
   row(scr, 114, "Klänge", nullptr);
   slider(scr, 114, cfg.fxVol, onFxVol);
 
-  row(scr, 146, "Bild drehen", "falls das Display im Gehäuse kopfsteht");
-  lv_obj_t* flip = games::textButton(scr, VIOLET, 96, 30, "Drehen", &font_text14, onFlip);
-  lv_obj_set_pos(flip, 320 - SAFE - 96, 148);
+  row(scr, 146, "Bildschirm", "Nachbild löschen");
+  lv_obj_t* fresh = games::textButton(scr, CYAN, 104, 30, "Auffrischen", &font_text14, onRefresh);
+  lv_obj_set_pos(fresh, 320 - SAFE - 104, 148);
+  lv_obj_t* flip = games::textButton(scr, VIOLET, 76, 30, "Drehen", &font_text14, onFlip);
+  lv_obj_set_pos(flip, 320 - SAFE - 104 - 8 - 76, 148);
 
   row(scr, 186, "Web-Admin", web::on() ? "WLAN ist an" : "Konten im Browser verwalten");
   lv_obj_t* open = games::textButton(scr, CYAN, 96, 30, "Öffnen", &font_text14, onOpenWeb);

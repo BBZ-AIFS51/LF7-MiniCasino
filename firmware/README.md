@@ -78,12 +78,18 @@ Leser: **PN532 V3**, an die I2C-Buchse des Displays (1,25 mm, 4 Pins).
 Die Beschriftung steht auf der Display-Rückseite neben der Buchse; nach Namen verbinden, nicht nach der Farbe am Kabel. DIP-Schalter am PN532 auf **I2C**: Schalter 1 an, Schalter 2 aus. Der Leser teilt sich den Bus mit dem Touch (Adresse 0x24). Die Zeichnung erzeugt `tools/make_nfc_guide.py`.
 
 So funktioniert es:
-- Nach dem Einschalten spielt der **Gast**.
+- Ohne Karte wird nicht gespielt: Nach dem Einschalten kommt die Anmeldung („Karte an den Leser halten“).
+- Der Kartenleser ist Pflicht (Mini-Box per Funk oder direkt am Board).
 - Eine neue Karte bekommt beim ersten Auflegen ein eigenes Konto mit Startguthaben („Spieler 2“, umbenennen im Web-Admin).
 - Karte auflegen = anmelden. Mitten in einem Spiel wechselt das Konto nicht; erst zurück zur Auswahl.
-- Abmelden: oben links auf den Namen tippen, dann „Abmelden“.
+- Abmelden: oben links auf den Namen tippen, dann „Abmelden“. Nach 15 Minuten ohne Berührung meldet sich das Casino selbst ab.
 
-Ohne Leser (Pocket Edition) läuft alles wie vorher mit dem Gast.
+## Bildschirmschoner und Nachbilder
+
+Das Display ist ein LCD (IPS). Zeigt es sehr lange dasselbe Bild, bleibt ein schwaches Nachbild, das wieder verschwindet. Dagegen:
+- Nach 3 Minuten ohne Berührung kommt der Schoner: dunkel, gedimmt, das Logo wandert. Tippen oder Karte auflegen weckt.
+- Nach 15 Minuten geht das Licht aus, und wer angemeldet war, wird abgemeldet.
+- Einstellungen → Bildschirm → **Auffrischen**: 2 Minuten wechselnde Vollfarben löschen ein vorhandenes Nachbild.
 
 ## Statistik
 
@@ -105,6 +111,7 @@ Im Browser: Bestenliste, alle Konten mit Statistik, Namen ändern, Kontostand se
 |---|---|
 | `k 500` | Kontostand des angemeldeten Kontos auf 500 |
 | `c 04A1B2C3` | tut so, als läge diese Karte auf dem Leser |
+| `loeschen` | löscht alle Kartenkonten, der Gast bleibt |
 | `t 160 120` | tippt kurz an diese Stelle |
 | `s` / `p` | Bildschirmfoto (siehe `tools/screenshot.py`) |
 | `m` | Touch-Rohwerte und die letzten Tipper |

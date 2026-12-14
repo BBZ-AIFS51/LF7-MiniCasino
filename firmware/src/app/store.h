@@ -74,6 +74,9 @@ bool rename(int i, const char* name);
 void setBalanceOf(int i, uint32_t value);
 void resetStats(int i);
 bool remove(int i);  // den Gast gibt es immer
+// Alles auf Anfang: alle Kartenkonten weg, Gast mit Startguthaben und leerer Statistik, Einstellungen
+// auf Standard. Nur ob das WLAN des Web-Admins an ist, bleibt, damit man nicht ausgesperrt wird.
+void factoryReset();
 void uidText(const Account& a, char* out, size_t n);  // "04:A2:..." oder "–"
 
 // zaehlt bei jeder Aenderung von aussen (Web-Admin, Karte) hoch, damit die Oberflaeche nachziehen kann

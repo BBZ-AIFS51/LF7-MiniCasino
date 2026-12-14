@@ -78,7 +78,7 @@ void handleState() {
   o += "],\"accounts\":[";
   bool first = true;
   for (int i = 0; i < store::MAX_ACCOUNTS; i++) {
-    if (!store::exists(i)) continue;
+    if (i == 0 || !store::exists(i)) continue;  // 0 ist "niemand angemeldet", kein Konto
     const store::Account& a = store::account(i);
     const store::Stats& s = a.stats;
     if (!first) o += ',';
@@ -126,7 +126,7 @@ long argNum(const char* name, long def) {
 void handleAccount() {
   int id = argNum("id", -1);
   String action = server.arg("action");
-  if (!store::exists(id)) {
+  if (id == 0 || !store::exists(id)) {
     server.send(404, "text/plain", "Konto gibt es nicht");
     return;
   }
@@ -170,6 +170,20 @@ void handleAccount() {
   }
 }
 
+void handleReset() {
+  if (server.arg("confirm") != "RESET") {
+    server.send(400, "text/plain", "Zum Bestätigen RESET eintippen");
+    return;
+  }
+  if (ui::busy()) {
+    server.send(409, "text/plain", "Gerade läuft ein Spiel. Erst am Casino zurück zur Auswahl.");
+    return;
+  }
+  store::factoryReset();
+  ui::showHome(LV_SCR_LOAD_ANIM_FADE_IN);  // Profil oder Einstellungen zeigen sonst noch alte Werte
+  server.send(200, "text/plain", "Alles zurückgesetzt");
+}
+
 void handleSettings() {
   store::Settings& cfg = store::settings();
   long start = argNum("start", cfg.startBalance), taps = argNum("taps", cfg.refillTaps),
@@ -208,6 +222,7 @@ void start() {
   server.on("/api/state", HTTP_GET, handleState);
   server.on("/api/account", HTTP_POST, handleAccount);
   server.on("/api/settings", HTTP_POST, handleSettings);
+  server.on("/api/reset", HTTP_POST, handleReset);
   server.onNotFound(handleOther);
   server.begin();
   running = true;

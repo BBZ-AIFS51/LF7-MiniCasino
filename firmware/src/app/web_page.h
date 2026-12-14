@@ -49,6 +49,11 @@ ol{margin:0;padding-left:22px}ol li{margin:4px 0}ol li b{float:right;color:var(-
 <div class="btns"><button class="p" onclick="saveSettings()">Speichern</button></div>
 <div class="note">Neue Karten bekommen beim ersten Auflegen ein eigenes Konto mit dem Startguthaben.</div>
 </div>
+<h2>Zurücksetzen</h2>
+<div class="card">
+<div class="note" style="margin-top:0">Löscht alle Konten, die ganze Statistik und die Einstellungen. Danach ist niemand angemeldet; jede Karte bekommt beim nächsten Auflegen ein neues Konto mit Startguthaben. Das WLAN bleibt an.</div>
+<div class="btns"><button class="d" onclick="resetAll()">Alles zurücksetzen</button></div>
+</div>
 <div id="msg"></div>
 <script>
 let S=null;const open=new Set();
@@ -83,14 +88,14 @@ function card(a){
 }
 function render(){
   const me=S.accounts.find(a=>a.id==S.cur);
-  $('sub').textContent=`${S.accounts.length} Konten · angemeldet: ${me?me.name:'?'} · NFC-Leser ${S.nfc?'bereit':'nicht gefunden'}${S.busy?' · gerade im Spiel':''}`;
+  $('sub').textContent=`${S.accounts.length} Konten · angemeldet: ${me?me.name:'niemand'} · Kartenleser ${S.nfc?'verbunden':'nicht gefunden'}${S.busy?' · gerade im Spiel':''}`;
   const by=[...S.accounts].sort((a,b)=>b.bal-a.bal).slice(0,10);
   $('board').innerHTML=by.map(a=>`<li>${esc(a.name)} <b>${fmt(a.bal)}</b></li>`).join('');
   const big=[...S.accounts].sort((a,b)=>b.bigWin-a.bigWin)[0],broke=[...S.accounts].sort((a,b)=>b.bankrupt-a.bankrupt)[0];
   let r=[];if(big&&big.bigWin)r.push(`Größter Gewinn: ${esc(big.name)}, +${fmt(big.bigWin)} (${esc(S.games[big.bigWinGame]||'')})`);
   if(broke&&broke.bankrupt)r.push(`Am öftesten pleite: ${esc(broke.name)}, ${broke.bankrupt}-mal`);
   $('records').innerHTML=r.join('<br>');
-  $('acc').innerHTML=S.accounts.map(card).join('');
+  $('acc').innerHTML=S.accounts.length?S.accounts.map(card).join(''):'<div class="card note">Noch keine Karten. Jede Karte bekommt beim ersten Auflegen ein Konto.</div>';
   document.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{const id=+d.dataset.id;d.open?open.add(id):open.delete(id)}));
   for(const k of ['start','taps','reward']){const el=$('s_'+k);if(document.activeElement!==el)el.value=S.settings[k]}
 }
@@ -104,6 +109,11 @@ function act(id,action){post('/api/account',{id,action})}
 const nameOf=id=>(S.accounts.find(a=>a.id==id)||{}).name;
 function resetAcc(id){if(confirm(`Statistik von ${nameOf(id)} zurücksetzen?`))act(id,'reset')}
 function delAcc(id){if(confirm(`Konto ${nameOf(id)} löschen? Die Karte bekommt beim nächsten Auflegen ein neues Konto.`))act(id,'delete')}
+function resetAll(){
+  if(!confirm('Wirklich alles zurücksetzen? Konten, Statistik und Einstellungen sind danach weg.'))return;
+  const c=prompt('Zum Bestätigen RESET eintippen');
+  if(c!==null)post('/api/reset',{confirm:c.trim().toUpperCase()});
+}
 function saveSettings(){post('/api/settings',{start:$('s_start').value,taps:$('s_taps').value,reward:$('s_reward').value})}
 load(true);setInterval(load,3000);
 </script></body></html>)HTML";

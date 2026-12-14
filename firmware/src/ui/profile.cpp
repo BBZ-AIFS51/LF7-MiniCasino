@@ -147,7 +147,7 @@ void showPerGame() {
 
 void showBoard() {
   int order[store::MAX_ACCOUNTS], n = 0;
-  for (int i = 0; i < store::MAX_ACCOUNTS; i++)
+  for (int i = 1; i < store::MAX_ACCOUNTS; i++)  // 0 ist "niemand angemeldet"
     if (store::exists(i)) order[n++] = i;
   if (n < 2) {
     lv_obj_t* l = label(ps.body,

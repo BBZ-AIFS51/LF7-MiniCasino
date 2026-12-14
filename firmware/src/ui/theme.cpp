@@ -179,6 +179,7 @@ lv_obj_t* header(lv_obj_t* scr, const char* title, lv_event_cb_t onBack, lv_even
   lv_obj_align(bal, LV_ALIGN_RIGHT_MID, -10, 1);
   updateBalance(bal);
   liveBalance = bal;
+  if (store::current() == 0) lv_obj_add_flag(pill, LV_OBJ_FLAG_HIDDEN);  // niemand angemeldet: kein Kontostand
   lv_obj_add_event_cb(bal, onBalanceDeleted, LV_EVENT_DELETE, nullptr);
   if (onSettings) {
     lv_obj_t* gear = iconButton(bar, &img_gear, 36, onSettings);

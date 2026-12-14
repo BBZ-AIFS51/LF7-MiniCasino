@@ -176,6 +176,10 @@ void onPlayer(lv_event_t*) {
 }  // namespace
 
 void showHome(lv_screen_load_anim_t anim) {
+  if (store::current() == 0) {  // niemand angemeldet: ohne Karte wird nicht gespielt
+    showLogin();
+    return;
+  }
   where = Where::Home;
   seenRevision = store::revision();
   lv_obj_t* scr = newScreen();
@@ -282,6 +286,7 @@ void setWhere(Where w) { where = w; }
 bool busy() { return where == Where::Game; }
 
 void cardTapped(const uint8_t* uid, uint8_t len) {
+  saverWake();
   char buf[64];
   int idx = store::findCard(uid, len);
   bool fresh = idx < 0;
@@ -323,12 +328,18 @@ void poll() {
   if (store::revision() == seenRevision) return;
   seenRevision = store::revision();
   refreshHeaderBalance();
+  // abgemeldet (Web-Admin, alles zurueckgesetzt): zur Anmeldung, nur nicht mitten im Spiel
+  if (store::current() == 0 && where != Where::Login && where != Where::Splash && where != Where::Game) {
+    showLogin();
+    return;
+  }
   // Name oder Kontostand vom Web-Admin geaendert: Startseite neu aufbauen
   if (where == Where::Home) showHome(LV_SCR_LOAD_ANIM_NONE);
 }
 
 void begin() {
   theme::init();
+  saverBegin();
   showSplash();
 }
 

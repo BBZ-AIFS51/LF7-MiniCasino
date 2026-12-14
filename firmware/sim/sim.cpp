@@ -54,6 +54,7 @@ static constexpr int W = 320, H = 240;
 static uint16_t fb[W * H];
 static int16_t touchX = 0, touchY = 0;
 static bool touchDown = false;
+static uint32_t lastTouchSim = 0;
 
 static void flushCb(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
   const uint16_t* src = (const uint16_t*)px;
@@ -82,6 +83,8 @@ void begin() {
 void loop() {}
 void setBacklight(uint8_t) {}
 void flipRotation() {}
+uint32_t lastTouch() { return touchDown ? millis() : lastTouchSim; }
+void touched() { lastTouchSim = millis(); }
 }  // namespace hal
 
 // ---------- Skript ----------
@@ -179,6 +182,7 @@ int main(int argc, char** argv) {
       touchX = x, touchY = y, touchDown = true;
       run(60);
       touchDown = false;
+      lastTouchSim = millis();
       run(240);
     } else if (cmd == "hold") {
       int x, y, ms;

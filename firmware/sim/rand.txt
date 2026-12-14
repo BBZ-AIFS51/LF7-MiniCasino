@@ -2,6 +2,11 @@
 # python sim/build.py run sim/rand.txt <ordner>
 tap 160 120
 wait 600
+echo Anmeldung
+shot 00_anmeldung.ppm
+edges 12
+card 0A0B0C0D
+wait 3000
 echo Startseite
 shot 01_home.ppm
 edges 12
@@ -169,6 +174,8 @@ wait 600
 tap 266 61
 wait 600
 shot 18_abgemeldet.ppm
+card 0A0B0C0D
+wait 3000
 echo Pleite
 bal 0
 tap 186 18
@@ -181,3 +188,19 @@ wait 600
 echo Nachschub
 shot 20_nachschub.ppm
 edges 12
+tap 35 18
+wait 700
+echo Schoner
+wait 185000
+shot 21_schoner.ppm
+tap 160 120
+wait 500
+tap 186 18
+wait 600
+shot 22_settings.ppm
+edges 12
+tap 256 163
+wait 1500
+shot 23_auffrischen.ppm
+tap 160 120
+wait 500
