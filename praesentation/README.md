@@ -6,7 +6,7 @@
 
 | datei | was |
 |---|---|
-| `MiniCasino_v12_Praesentation.pptx` | 15 folien zu entwicklung und problemlösung, schlicht, ohne animationen, sprechernotizen mit sprecher und zeit pro folie. bilder aus dem pc-simulator (`firmware/sim`) |
+| `MiniCasino_v12_Praesentation.pptx` | 16 folien zu entwicklung und problemlösung, schlicht, ohne animationen, sprechernotizen mit sprecher und zeit pro folie. bilder aus dem pc-simulator (`firmware/sim`) |
 
 ## v11 (arduino uno)
 
